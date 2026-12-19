@@ -1,0 +1,40 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.lisheng.fasterentity.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "fasterai.refmap.json",
+  "mixins": [
+    "BehaviorMixin",
+    "BlockCollisionsMixin",
+    "BrainMixin",
+    "ChunkMapAccessor",
+    "ChunkMapMixin",
+    "ClassInstanceMultiMapAccessor",
+    "Cursor3DAccessor",
+    "EntityMixin",
+    "EntitySectionMixin",
+    "EntitySectionStorageAccessor",
+    "EntitySectionStorageMixin",
+    "GoalSelectorMixin",
+    "LevelChunkSectionMixin",
+    "LivingEntityMixin",
+    "MoveToTargetSinkMixin",
+    "NearestLivingEntitySensorMixin",
+    "NearestVisibleLivingEntitiesMixin",
+    "PathFinderAccessor",
+    "PathNavigationMixin",
+    "PathNavigationRegionAccessor",
+    "PoiManagerMixin",
+    "SecondaryPoiSensorMixin",
+    "SectionStorageAccessor",
+    "ServerChunkCacheMixin",
+    "ServerEntityMixin",
+    "SensingMixin",
+    "SynchedEntityDataMixin",
+    "TrackedEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

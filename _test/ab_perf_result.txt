@@ -1,0 +1,11 @@
+phase              avg tick (4 samples)                         | async/path stats in ~12s
+ALL_ON             avg= 4.21 ms  p50= 3.81  p95= 6.04  max= 7.21  | submitted=2031 path=2016 null=  0 brainFallback=170
+ASYNC_OFF          avg= 4.72 ms  p50= 4.80  p95= 6.91  max=11.90  | submitted=   0 path=   0 null=  0 brainFallback=  0
+ALL_ON_2           avg= 4.20 ms  p50= 3.82  p95= 6.00  max= 8.02  | submitted=2020 path=2015 null=  0 brainFallback=181
+GOAL_OFF           avg= 4.16 ms  p50= 4.21  p95= 6.51  max= 8.43  | submitted=2023 path=2010 null=  0 brainFallback=147
+ALL_ON_3           avg= 3.77 ms  p50= 3.74  p95= 6.20  max= 7.40  | submitted=1754 path=1750 null=  0 brainFallback=147
+LOS_1(no cache)    avg= 3.85 ms  p50= 3.67  p95= 5.49  max= 6.48  | submitted=1460 path=1450 null=  0 brainFallback=148
+ALL_ON_4           avg= 3.50 ms  p50= 3.29  p95= 5.17  max= 6.04  | submitted=1466 path=1448 null=  0 brainFallback=145
+BRAIN_OFF          avg= 3.31 ms  p50= 3.10  p95= 5.17  max= 6.55  | submitted=1285 path=1273 null=  0 brainFallback=117
+ALL_OFF            avg= 4.02 ms  p50= 3.81  p95= 5.92  max= 6.36  | submitted=   0 path=   0 null=  0 brainFallback=  0
+ALL_ON_5           avg= 3.22 ms  p50= 2.95  p95= 4.88  max= 6.15  | submitted=1132 path=1121 null=  0 brainFallback=108

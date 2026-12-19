@@ -1,0 +1,11 @@
+# huizai sect live toggle A/B — 2026-12-19 10:51:25
+# one ongoing fight; phases: ON, OFF, OFF, ON, ON, OFF; 1 s settle + 4 x 2.5 s samples
+ON_1   ON=1 | avg=  5.53 ms p50=  4.61 p95= 15.42 max= 25.62 | TPS=20.00 | counts={'xiesui': 123, 'huiwang': 55, 'node': 2, 'cultivator': 2} | submitted=0 flags_ok=True
+OFF_1  ON=0 | avg=  6.25 ms p50=  4.50 p95= 16.50 max= 60.32 | TPS=20.00 | counts={'xiesui': 124, 'huiwang': 55, 'node': 2, 'cultivator': 2} | submitted=0 flags_ok=False
+OFF_2  ON=0 | avg= 22.78 ms p50= 19.25 p95= 56.90 max=220.36 | TPS=20.01 | counts={'xiesui': 125, 'huiwang': 54, 'node': 2, 'cultivator': 2} | submitted=0 flags_ok=False
+ON_2   ON=1 | avg=  4.44 ms p50=  4.62 p95= 11.45 max= 32.82 | TPS=20.00 | counts={'xiesui': 119, 'huiwang': 52, 'node': 2, 'cultivator': 2} | submitted=1186 flags_ok=True
+ON_3   ON=1 | avg=  5.08 ms p50=  4.74 p95=  8.41 max= 13.17 | TPS=20.00 | counts={'xiesui': 121, 'huiwang': 51, 'node': 2, 'cultivator': 1} | submitted=973 flags_ok=True
+OFF_3  ON=0 | avg=  5.94 ms p50=  4.95 p95= 11.36 max= 34.28 | TPS=20.00 | counts={'xiesui': 123, 'huiwang': 51, 'node': 2, 'cultivator': 1} | submitted=0 flags_ok=False
+ON  (3): avg=5.02 ms p95=11.76 | runs=[5.53, 4.44, 5.08]
+OFF (3): avg=11.66 ms p95=28.25 | runs=[6.25, 22.78, 5.94]
+delta(ON-OFF): -6.64 ms/tick (-57.0%) | speedup OFF/ON: 2.32x | p95 change: -58.4%

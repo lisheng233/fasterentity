@@ -1,0 +1,55 @@
+package com.lisheng.fasterentity.mixin;
+
+import com.lisheng.fasterentity.ai.EntityDistanceSorter;
+import com.lisheng.fasterentity.config.FeatureFlags;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
+import net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor;
+import net.minecraft.world.phys.AABB;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.List;
+
+/**
+ * Brain 传感器算法优化：{@link NearestLivingEntitySensor#doTick} 原版会用
+ * {@code Comparator.comparingDouble(body::distanceToSqr)} 排序附近活体，n 个实体约产生 n·log n 次
+ * 距离计算与虚方法调用。这里改为先算 n 个距离、再用稳定归并排序（结果与原版 TimSort 完全一致），
+ * 排序临时数组按线程复用。
+ *
+ * <p>由 {@code ai.brainOptimization} 控制；关闭时原版方法照常执行。
+ */
+@Mixin(value = NearestLivingEntitySensor.class, priority = 1100)
+public abstract class NearestLivingEntitySensorMixin {
+
+    @Shadow
+    protected abstract int radiusXZ();
+
+    @Shadow
+    protected abstract int radiusY();
+
+    @Inject(method = "doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
+        at = @At("HEAD"), cancellable = true)
+    private void fasterai$doTick(ServerLevel level, LivingEntity body, CallbackInfo ci) {
+        if (!FeatureFlags.brainOptimization) {
+            return;
+        }
+        int radiusXZ = this.radiusXZ();
+        int radiusY = this.radiusY();
+        AABB area = body.getBoundingBox().inflate((double) radiusXZ, (double) radiusY, (double) radiusXZ);
+        List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area,
+            candidate -> candidate != body && candidate.isAlive());
+        EntityDistanceSorter.sortByDistanceSquared(entities, body);
+
+        Brain<?> brain = body.getBrain();
+        brain.setMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES, entities);
+        brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES, new NearestVisibleLivingEntities(body, entities));
+        ci.cancel();
+    }
+}

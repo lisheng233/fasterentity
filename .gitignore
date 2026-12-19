@@ -1,0 +1,11 @@
+build/
+run/
+runClient/
+.gradle/
+*.log
+.idea/
+bin/
+prod-test/
+_test/_mods/
+_test/_tmp/
+/net/

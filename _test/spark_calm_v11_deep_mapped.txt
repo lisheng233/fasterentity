@@ -1,0 +1,198 @@
+thread=Server thread root=36365ms
+--- TOP SELF ---
+  9.90%     3600 ms  com.google.common.collect.Iterators$1.hasNext
+  8.40%     3055 ms  net.minecraft.world.entity.ai.village.poi.PoiManager.PoiManager.lambda$getInChunk$5
+  5.72%     2080 ms  net.minecraft.world.level.BlockCollisions.computeNext
+  5.06%     1840 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$startEachNonRunningBehavior
+  4.50%     1635 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.checkNeighbourBlocks
+  3.68%     1340 ms  com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
+  3.38%     1230 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
+  2.98%     1085 ms  net.minecraft.world.level.Level.Level.lambda$getEntities$2
+  2.47%      900 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$tickEachRunningBehavior
+  2.45%      890 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+  2.43%      885 ms  java.util.stream.ReferencePipeline$7$1.cancellationRequested
+  2.10%      765 ms  jdk.internal.misc.Unsafe.park
+  2.09%      760 ms  net.minecraft.world.level.Level.ProtoChunk.getBlockState
+  2.01%      730 ms  net.minecraft.server.level.ServerEntity.ServerEntity.sendChanges
+  1.47%      535 ms  java.util.stream.ReferencePipeline$2$1.accept
+  1.15%      420 ms  java.util.stream.Sink$ChainedReference.cancellationRequested
+  1.10%      400 ms  java.util.stream.ReferencePipeline$3$1.accept
+  1.03%      375 ms  com.google.common.collect.Iterators$1.next
+  1.00%      365 ms  net.minecraft.world.entity.ai.behavior.Behavior.Behavior.hasRequiredMemories
+  1.00%      365 ms  java.util.stream.AbstractPipeline.wrapSink
+  0.99%      360 ms  net.minecraft.world.level.LevelReader.LevelReader.hasChunksAt
+  0.93%      340 ms  net.minecraft.world.phys.shapes.VoxelShape.VoxelShape.get
+  0.93%      340 ms  java.util.ImmutableCollections$SetN.probe
+  0.89%      325 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeRaw
+  0.76%      275 ms  net.minecraft.world.level.Level.Level.getChunkAt
+  0.74%      270 ms  java.util.stream.StreamOpFlag.fromCharacteristics
+  0.70%      255 ms  net.minecraft.world.entity.Mob.Player.serverAiStep
+  0.70%      255 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getFloorLevel
+  0.69%      250 ms  java.util.HashMap.hash
+  0.69%      250 ms  net.minecraft.world.entity.LivingEntity.MinecartTNT.tick
+  0.67%      245 ms  net.minecraft.world.entity.ai.navigation.PathNavigation.Bee$1.tick
+  0.65%      235 ms  net.minecraft.world.phys.shapes.VoxelShape.VoxelShape.isEmpty
+  0.63%      230 ms  java.util.Collections$UnmodifiableCollection$1.hasNext
+  0.62%      225 ms  com.lisheng.fasterai.ai.EntityDistanceSorter.sortByDistanceSquared
+  0.58%      210 ms  net.minecraft.world.entity.ai.Brain.Brain.tickSensors
+  0.52%      190 ms  com.lisheng.fasterai.async.AsyncPathManager.onNavigationTickOrQuery
+  0.51%      185 ms  java.util.stream.Sink$ChainedReference.end
+  0.48%      175 ms  net.minecraft.world.phys.shapes.CollisionContext.CollisionContext.of
+  0.48%      175 ms  net.minecraft.server.level.ChunkMap.ChunkMap.save
+  0.48%      175 ms  net.minecraft.world.phys.shapes.VoxelShape.VoxelShape.collideX
+  0.45%      165 ms  net.minecraft.world.entity.ai.Brain.Brain.forgetOutdatedMemories
+  0.45%      165 ms  java.util.Spliterator.getExactSizeIfKnown
+  0.44%      160 ms  net.minecraft.world.entity.LivingEntity.Player.travel
+  0.44%      160 ms  com.google.common.collect.Iterators$5.computeNext
+  0.43%      155 ms  java.util.stream.ReferencePipeline$7$1.accept
+  0.41%      150 ms  it.unimi.dsi.fastutil.longs.LongAVLTreeSet.locateKey
+  0.41%      150 ms  net.minecraft.server.level.ChunkMap.ChunkMap.tick
+  0.38%      140 ms  net.minecraftforge.common.extensions.IForgeEntity.getStepHeight
+  0.38%      140 ms  net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities.NearestVisibleLivingEntities.findClosest
+  0.38%      140 ms  net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase.BlockBehaviour$BlockStateBase.getCollisionShape
+  0.37%      135 ms  net.minecraft.world.item.enchantment.Enchantment.Enchantment.getSlotItems
+  0.37%      135 ms  net.minecraft.world.entity.ai.attributes.AttributeMap.AttributeMap.getInstance
+  0.37%      135 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getFloorLevel
+  0.37%      135 ms  com.google.common.collect.Maps.newEnumMap
+  0.37%      135 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+--- INCLUSIVE (AI-related, sorted) ---
+ 92.52% self=  0.04%    33645 ms  net.minecraft.world.level.entity.EntityTickList.EntityTickList.forEach
+        <- 100.0%  net.minecraft.server.level.ServerLevel.ServerLevel.tick
+ 92.36% self=  0.00%    33585 ms  net.minecraft.world.entity.Mob.MinecartTNT.tick
+        <- 100.0%  net.minecraft.world.entity.npc.Villager.MinecartTNT.tick
+ 92.36% self=  0.69%    33585 ms  net.minecraft.world.entity.LivingEntity.MinecartTNT.tick
+        <- 100.0%  net.minecraft.world.entity.Mob.MinecartTNT.tick
+ 86.20% self=  0.00%    31345 ms  net.minecraft.world.entity.Mob.Raider.aiStep
+        <- 100.0%  net.minecraft.world.entity.AgeableMob.Raider.aiStep
+ 86.20% self=  0.33%    31345 ms  net.minecraft.world.entity.LivingEntity.Raider.aiStep
+        <- 100.0%  net.minecraft.world.entity.Mob.Raider.aiStep
+ 86.20% self=  0.00%    31345 ms  net.minecraft.world.entity.AgeableMob.Raider.aiStep
+        <- 100.0%  net.minecraft.world.entity.LivingEntity.MinecartTNT.tick
+ 59.60% self=  0.70%    21675 ms  net.minecraft.world.entity.Mob.Player.serverAiStep
+        <- 100.0%  net.minecraft.world.entity.LivingEntity.Raider.aiStep
+ 57.01% self=  0.03%    20730 ms  net.minecraft.world.entity.ai.Brain.Brain.tick
+        <- 100.0%  net.minecraft.world.entity.npc.Villager.Villager.customServerAiStep
+ 40.13% self=  5.06%    14595 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$startEachNonRunningBehavior
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.Brain.startEachNonRunningBehavior
+ 40.13% self=  0.00%    14595 ms  net.minecraft.world.entity.ai.Brain.Brain.startEachNonRunningBehavior
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.Brain.tick
+ 29.58% self=  0.22%    10755 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$1.Trigger.trigger
+        <-  77.5%  net.minecraft.world.entity.ai.behavior.OneShot.OneShot.tryStart
+        <-  22.5%  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$1.Trigger.trigger
+ 22.15% self=  0.44%     8055 ms  net.minecraft.world.entity.LivingEntity.Player.travel
+        <- 100.0%  net.minecraft.world.entity.LivingEntity.Raider.aiStep
+ 21.23% self=  0.01%     7720 ms  net.minecraft.world.entity.LivingEntity.LivingEntity.handleRelativeFrictionAndCalculateMovement
+        <- 100.0%  net.minecraft.world.entity.LivingEntity.Player.travel
+ 20.61% self=  3.68%     7495 ms  com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
+        <-  82.1%  com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
+        <-  17.9%  com.lisheng.fasterai.ai.EntityDistanceSorter.sortByDistanceSquared
+ 15.00% self=  0.08%     5455 ms  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.forEachAccessibleNonEmptySection
+        <-  72.8%  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.getEntities
+        <-  27.2%  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.getEntities
+ 11.60% self=  0.00%     4220 ms  net.minecraft.world.entity.ai.village.poi.PoiManager$$Lambda$7276/0x000001353df178f8.apply
+        <- 100.0%  java.util.stream.ReferencePipeline$3$1.accept
+ 11.60% self=  8.40%     4220 ms  net.minecraft.world.entity.ai.village.poi.PoiManager.PoiManager.lambda$getInChunk$5
+        <- 100.0%  net.minecraft.world.entity.ai.village.poi.PoiManager$$Lambda$7276/0x000001353df178f8.apply
+ 11.29% self=  0.14%     4105 ms  net.minecraft.world.entity.ai.behavior.Behavior.OneShot.tryStart
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$startEachNonRunningBehavior
+ 11.12% self=  0.58%     4045 ms  net.minecraft.world.entity.ai.Brain.Brain.tickSensors
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.Brain.tick
+ 10.93% self=  0.01%     3975 ms  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.getEntities
+        <- 100.0%  net.minecraft.world.level.entity.LevelEntityGetterAdapter.LevelEntityGetterAdapter.get
+ 10.55% self=  0.01%     3835 ms  net.minecraft.world.entity.ai.sensing.Sensor.Sensor.tick
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.Brain.tickSensors
+ 10.33% self=  0.00%     3755 ms  net.minecraft.world.level.entity.EntitySection.EntitySection.getEntities
+        <- 100.0%  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.lambda$getEntities$1
+ 10.33% self=  0.00%     3755 ms  net.minecraft.world.level.entity.EntitySectionStorage$$Lambda$7288/0x000001353df1d5d0.AbortableIterationConsumer.accept
+        <- 100.0%  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.forEachAccessibleNonEmptySection
+ 10.33% self=  0.00%     3755 ms  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.lambda$getEntities$1
+        <- 100.0%  net.minecraft.world.level.entity.EntitySectionStorage$$Lambda$7288/0x000001353df1d5d0.AbortableIterationConsumer.accept
+  9.68% self=  0.00%     3520 ms  net.minecraft.world.entity.ai.navigation.PathNavigation.PathNavigation.createPath
+        <- 100.0%  net.minecraft.world.entity.ai.navigation.PathNavigation.WallClimberNavigation.createPath
+  9.68% self=  0.00%     3520 ms  net.minecraft.world.entity.ai.navigation.PathNavigation.PathNavigation.createPath
+        <- 100.0%  net.minecraft.world.entity.ai.navigation.PathNavigation.PathNavigation.createPath
+  9.68% self=  0.00%     3520 ms  net.minecraft.world.entity.ai.navigation.PathNavigation.WallClimberNavigation.createPath
+        <- 100.0%  net.minecraft.world.entity.ai.navigation.GroundPathNavigation.WallClimberNavigation.createPath
+  9.68% self=  0.00%     3520 ms  net.minecraft.world.entity.ai.navigation.GroundPathNavigation.WallClimberNavigation.createPath
+        <- 100.0%  net.minecraft.world.entity.ai.behavior.MoveToTargetSink.MoveToTargetSink.tryComputePath
+  9.68% self=  0.00%     3520 ms  net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zze000$fasterai$beforeCreatePath
+        <- 100.0%  net.minecraft.world.entity.ai.navigation.PathNavigation.PathNavigation.createPath
+  9.38% self=  0.00%     3410 ms  net.minecraft.world.level.pathfinder.PathFinder.PathFinder.findPath
+        <- 100.0%  com.lisheng.fasterai.async.AsyncPathManager.runVanilla
+  9.13% self=  0.12%     3320 ms  net.minecraft.world.level.pathfinder.PathFinder.PathFinder.findPath
+        <- 100.0%  net.minecraft.world.level.pathfinder.PathFinder.PathFinder.findPath
+  8.65% self=  0.32%     3145 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.findAcceptedNode
+        <-  92.1%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getNeighbors
+        <-   7.9%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.findAcceptedNode
+  8.65% self=  0.16%     3145 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getNeighbors
+        <- 100.0%  net.minecraft.world.level.pathfinder.PathFinder.PathFinder.findPath
+  8.39% self=  0.00%     3050 ms  net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.WardenEntitySensor.doTick
+        <- 100.0%  net.minecraft.world.entity.ai.sensing.Sensor.Sensor.tick
+  8.39% self=  0.00%     3050 ms  net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.handler$zzc000$fasterai$doTick
+        <- 100.0%  net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.WardenEntitySensor.doTick
+  6.12% self=  0.00%     2225 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getCachedBlockType
+        <-  92.1%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.findAcceptedNode
+        <-   6.3%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getNeighbors
+  6.10% self=  0.00%     2220 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeStatic
+        <-  96.2%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathType
+        <-   3.8%  net.minecraft.world.entity.ai.util.GoalUtils.GoalUtils.hasMalus
+  5.98% self=  0.00%     2175 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator$$Lambda$7345/0x000001353df2c788.get
+        <- 100.0%  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.computeIfAbsent
+  5.98% self=  0.01%     2175 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathType
+        <- 100.0%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.lambda$getCachedBlockType$1
+  5.98% self=  0.00%     2175 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.lambda$getCachedBlockType$1
+        <- 100.0%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator$$Lambda$7345/0x000001353df2c788.get
+  5.97% self=  0.07%     2170 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypes
+        <- 100.0%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathType
+  5.90% self=  0.03%     2145 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathType
+        <- 100.0%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypes
+  5.50% self=  2.45%     2000 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+        <-  50.0%  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+        <-  28.8%  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$4.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+  5.27% self=  0.00%     1915 ms  net.minecraft.world.entity.ai.Brain.Brain.tickEachRunningBehavior
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.Brain.tick
+  5.27% self=  2.47%     1915 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$tickEachRunningBehavior
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.Brain.tickEachRunningBehavior
+  5.20% self=  0.12%     1890 ms  net.minecraft.world.entity.LivingEntity.Axolotl.baseTick
+        <- 100.0%  net.minecraft.world.entity.Mob.Axolotl.baseTick
+  5.20% self=  0.00%     1890 ms  net.minecraft.world.entity.Mob.Axolotl.baseTick
+        <- 100.0%  net.minecraft.world.entity.Entity.MinecartTNT.tick
+  4.98% self=  4.50%     1810 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.checkNeighbourBlocks
+        <- 100.0%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeStatic
+  4.30% self=  0.62%     1565 ms  com.lisheng.fasterai.ai.EntityDistanceSorter.sortByDistanceSquared
+        <- 100.0%  net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.handler$zzc000$fasterai$doTick
+  4.08% self=  0.00%     1485 ms  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.getEntities
+        <- 100.0%  net.minecraft.world.level.entity.LevelEntityGetterAdapter.LevelEntityGetterAdapter.get
+  3.96% self=  0.00%     1440 ms  net.minecraft.world.level.entity.EntitySectionStorage$$Lambda$7316/0x000001353df22340.AbortableIterationConsumer.accept
+        <- 100.0%  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.forEachAccessibleNonEmptySection
+  3.96% self=  0.16%     1440 ms  net.minecraft.world.level.entity.EntitySection.EntitySection.getEntities
+        <- 100.0%  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.lambda$getEntities$2
+  3.96% self=  0.00%     1440 ms  net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.lambda$getEntities$2
+        <- 100.0%  net.minecraft.world.level.entity.EntitySectionStorage$$Lambda$7316/0x000001353df22340.AbortableIterationConsumer.accept
+  3.75% self=  0.03%     1365 ms  net.minecraft.world.entity.LivingEntity.ArmorStand.pushEntities
+        <- 100.0%  net.minecraft.world.entity.LivingEntity.Raider.aiStep
+  1.99% self=  0.00%      725 ms  net.minecraft.world.entity.ai.behavior.GateBehavior.OneShot.tickOrStop
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$tickEachRunningBehavior
+  1.64% self=  0.00%      595 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$4.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+        <- 100.0%  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$1.Trigger.trigger
+  1.40% self=  0.70%      510 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getFloorLevel
+        <-  93.1%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.findAcceptedNode
+        <-   6.9%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getNeighbors
+  1.29% self=  0.67%      470 ms  net.minecraft.world.entity.ai.navigation.PathNavigation.Bee$1.tick
+        <- 100.0%  net.minecraft.world.entity.Mob.Player.serverAiStep
+  1.13% self=  0.89%      410 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeRaw
+        <- 100.0%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeStatic
+  1.02% self=  0.00%      370 ms  net.minecraft.world.entity.ai.sensing.SecondaryPoiSensor.WardenEntitySensor.doTick
+        <-  50.0%  net.minecraft.world.entity.ai.sensing.Sensor.Sensor.tick
+        <-  50.0%  net.minecraft.world.entity.ai.sensing.SecondaryPoiSensor.WardenEntitySensor.doTick
+  1.00% self=  1.00%      365 ms  net.minecraft.world.entity.ai.behavior.Behavior.Behavior.hasRequiredMemories
+        <- 100.0%  net.minecraft.world.entity.ai.behavior.Behavior.OneShot.tryStart
+  0.96% self=  0.04%      350 ms  net.minecraft.world.entity.ai.behavior.GateBehavior.OneShot.tryStart
+        <- 100.0%  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$startEachNonRunningBehavior
+  0.96% self=  0.37%      350 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger
+        <- 100.0%  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$1.Trigger.trigger
+  0.85% self=  0.37%      310 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getFloorLevel
+        <-  82.3%  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getFloorLevel
+        <-  17.7%  net.minecraft.world.entity.ai.navigation.PathNavigation.WaterBoundPathNavigation.getGroundY
+  0.82% self=  0.00%      300 ms  net.minecraft.world.entity.ai.behavior.GateBehavior$RunningPolicy$1.GateBehavior$RunningPolicy$2.apply
+        <- 100.0%  net.minecraft.world.entity.ai.behavior.GateBehavior.OneShot.tryStart

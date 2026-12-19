@@ -1,0 +1,17 @@
+=== async pathfinding: interleaved ON/OFF ===
+ON_1           avg= 4.99 ms p95= 6.80 ms | submitted= 807 brainFallback= 34 avgSnap=19.9us avgCompute=129.0us
+OFF_1          avg= 5.55 ms p95= 7.43 ms | submitted=   0 brainFallback=  0 avgSnap=0.0us avgCompute=0.0us
+ON_2           avg= 5.32 ms p95= 6.94 ms | submitted= 434 brainFallback= 15 avgSnap=22.2us avgCompute=178.0us
+OFF_2          avg= 5.73 ms p95= 7.32 ms | submitted=   0 brainFallback=  0 avgSnap=0.0us avgCompute=0.0us
+ON_3           avg= 4.92 ms p95= 6.93 ms | submitted= 491 brainFallback= 14 avgSnap=20.7us avgCompute=183.2us
+OFF_3          avg= 5.70 ms p95= 7.39 ms | submitted=   0 brainFallback=  0 avgSnap=0.0us avgCompute=0.0us
+=== goalSelector: interleaved ON/OFF (async stays on) ===
+GOAL_ON_1      avg= 5.35 ms p95= 7.25 ms | submitted= 354 brainFallback= 10 avgSnap=25.1us avgCompute=150.2us
+GOAL_OFF_1     avg= 5.45 ms p95= 7.10 ms | submitted= 278 brainFallback= 10 avgSnap=23.4us avgCompute=134.1us
+GOAL_ON_2      avg= 4.97 ms p95= 7.25 ms | submitted= 304 brainFallback= 13 avgSnap=24.9us avgCompute=162.4us
+GOAL_OFF_2     avg= 5.39 ms p95= 7.41 ms | submitted= 299 brainFallback= 10 avgSnap=24.4us avgCompute=124.5us
+=== line-of-sight cache: interleaved 2/1 (async+goal on) ===
+LOS2_1         avg= 5.29 ms p95= 6.97 ms | submitted= 465 brainFallback= 15 avgSnap=21.6us avgCompute=168.7us
+LOS1_1         avg= 5.03 ms p95= 7.26 ms | submitted= 573 brainFallback= 12 avgSnap=19.8us avgCompute=145.0us
+LOS2_2         avg= 5.04 ms p95= 7.45 ms | submitted= 596 brainFallback= 14 avgSnap=25.2us avgCompute=149.8us
+LOS1_2         avg= 5.31 ms p95= 7.35 ms | submitted= 471 brainFallback= 12 avgSnap=26.8us avgCompute=155.5us

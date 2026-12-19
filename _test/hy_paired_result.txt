@@ -1,0 +1,9 @@
+# huizai sect scenario paired OFF/ON — 2026-12-19 10:26:46
+# each trial restores world_base, starts dedicated Forge 47.4.23 server, summons horde, 160-tick warmup, 5 samples x 2.5 s
+OFF_1    ON=0 | avg= 25.00 ms p50= 20.80 p95= 55.27 max=245.97 | TPS=20.01 | mid={'xiesui': 114, 'huiwang': 56, 'node': 2, 'cultivator': 2} end={'xiesui': 114, 'huiwang': 54, 'node': 2, 'cultivator': 2} | submitted=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us
+ON_1     ON=1 | avg=  5.84 ms p50=  3.53 p95= 13.66 max= 24.94 | TPS=20.07 | mid={'xiesui': 120, 'huiwang': 55, 'node': 2, 'cultivator': 2} end={'xiesui': 123, 'huiwang': 54, 'node': 2, 'cultivator': 2} | submitted=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us
+ON_2     ON=1 | avg= 23.30 ms p50= 21.30 p95= 50.52 max=143.39 | TPS=20.01 | mid={'xiesui': 113, 'huiwang': 56, 'node': 2, 'cultivator': 2} end={'xiesui': 105, 'huiwang': 52, 'node': 2, 'cultivator': 2} | submitted=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us
+OFF_2    ON=0 | avg= 22.12 ms p50=  5.07 p95= 26.88 max=246.89 | TPS=19.98 | mid={'xiesui': 120, 'huiwang': 54, 'node': 2, 'cultivator': 2} end={'xiesui': 125, 'huiwang': 53, 'node': 2, 'cultivator': 2} | submitted=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us
+ON  (2): avg=14.57 ms p95=32.09 | runs=[5.84, 23.3]
+OFF (2): avg=23.56 ms p95=41.08 | runs=[25.0, 22.12]
+delta(ON-OFF): -8.99 ms/tick (-38.2%) | speedup OFF/ON: 1.62x | p95 change: -21.9%

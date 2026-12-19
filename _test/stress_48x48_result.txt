@@ -1,0 +1,27 @@
+# 48x48 stress test — 2026-12-18 08:25:07
+# scenario: 1000 zombies + 50 Resistance-V villagers, 48x48 arena with hills/trench/pond/fences/walls/pillars
+# config: async threads=16; ON=async+goal+brain on, los=1; OFF=async+goal+brain off, los=1 (vanilla behaviour)
+TRIAL OFF_warm   mode=OFF measured=0 | MSPT avg=22.68 p50=23.34 p95=30.50 max=38.51 ms | realTPS=20.00 | zmob=1000->1000 vil=50->50 | flags[async=false goal=false brain=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 autoApplied=0 consumedExact=0 consumedStale=0 superseded=0 cancelled=0 workerErrors=0 | fallback(nonVanilla=0 brainMob=0 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=0.0us avgCompute=0.0us maxCompute=0.0us avgSections=0.0
+TRIAL ON         mode=ON  measured=1 | MSPT avg=16.88 p50=16.39 p95=19.04 max=21.93 ms | realTPS=20.00 | zmob=1000->1000 vil=50->50 | flags[async=true goal=true brain=true los=1] pool=16 configured=16 | submitted=17994 path=17712 null=0 autoApplied=15390 consumedExact=152 consumedStale=1709 superseded=477 cancelled=43 workerErrors=0 | fallback(nonVanilla=0 brainMob=504 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=13.4us avgCompute=81.0us maxCompute=5504.1us avgSections=40.8
+TRIAL OFF        mode=OFF measured=1 | MSPT avg=25.37 p50=24.69 p95=33.34 max=38.17 ms | realTPS=20.00 | zmob=1000->1000 vil=50->50 | flags[async=false goal=false brain=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 autoApplied=0 consumedExact=0 consumedStale=0 superseded=0 cancelled=0 workerErrors=0 | fallback(nonVanilla=0 brainMob=0 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=0.0us avgCompute=0.0us maxCompute=0.0us avgSections=0.0
+TRIAL ON         mode=ON  measured=1 | MSPT avg=16.47 p50=16.21 p95=19.20 max=24.16 ms | realTPS=20.05 | zmob=1000->1000 vil=50->50 | flags[async=true goal=true brain=true los=1] pool=16 configured=16 | submitted=17597 path=17205 null=0 autoApplied=14344 consumedExact=329 consumedStale=1747 superseded=609 cancelled=73 workerErrors=0 | fallback(nonVanilla=0 brainMob=486 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=12.9us avgCompute=93.7us maxCompute=8580.4us avgSections=40.6
+TRIAL OFF        mode=OFF measured=1 | MSPT avg=23.09 p50=22.25 p95=28.41 max=37.78 ms | realTPS=19.97 | zmob=1000->1000 vil=50->50 | flags[async=false goal=false brain=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 autoApplied=0 consumedExact=0 consumedStale=0 superseded=0 cancelled=0 workerErrors=0 | fallback(nonVanilla=0 brainMob=0 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=0.0us avgCompute=0.0us maxCompute=0.0us avgSections=0.0
+
+=== SUMMARY (measured trials) ===
+ON  (2 trials): avgMSPT=16.68 ms, p95=19.12 ms, realTPS=20.03
+OFF (2 trials): avgMSPT=24.23 ms, p95=30.87 ms, realTPS=19.99
+delta(ON-OFF): -7.56 ms/tick (-31.2%)
+speedup OFF/ON: 1.45x
+
+# 48x48 stress test — 2026-12-18 08:27:14
+# scenario: 1000 zombies + 50 Resistance-V villagers, 48x48 arena with hills/trench/pond/fences/walls/pillars
+# config: async threads=16; ON=async+goal+brain on, los=1; OFF=async+goal+brain off, los=1 (vanilla behaviour)
+TRIAL ON         mode=ON  measured=1 | MSPT avg=15.90 p50=15.66 p95=18.19 max=19.88 ms | realTPS=19.98 | zmob=1000->1000 vil=50->50 | flags[async=true goal=true brain=true los=1] pool=16 configured=16 | submitted=18581 path=18212 null=0 autoApplied=15412 consumedExact=207 consumedStale=1927 superseded=632 cancelled=51 workerErrors=0 | fallback(nonVanilla=0 brainMob=463 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=12.8us avgCompute=82.2us maxCompute=4102.9us avgSections=40.3
+TRIAL OFF        mode=OFF measured=1 | MSPT avg=23.18 p50=23.30 p95=29.75 max=39.54 ms | realTPS=19.97 | zmob=1000->1000 vil=50->50 | flags[async=false goal=false brain=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 autoApplied=0 consumedExact=0 consumedStale=0 superseded=0 cancelled=0 workerErrors=0 | fallback(nonVanilla=0 brainMob=0 offThread=0 radius=0 border=0 sections=0 queue=0 other=0) | avgSnapshot=0.0us avgCompute=0.0us maxCompute=0.0us avgSections=0.0
+
+=== SUMMARY (measured trials) ===
+ON  (1 trials): avgMSPT=15.90 ms, p95=18.19 ms, realTPS=19.98
+OFF (1 trials): avgMSPT=23.18 ms, p95=29.75 ms, realTPS=19.97
+delta(ON-OFF): -7.29 ms/tick (-31.4%)
+speedup OFF/ON: 1.46x
+

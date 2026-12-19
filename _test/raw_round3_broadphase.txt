@@ -1,0 +1,215 @@
+threads=24 timeWindows=2
+
+=== threads (attributed wall ms) ===
+    699550 ms   29.77%  Worker-Main (x18)
+    644240 ms   27.41%  FasterAI-Path (x16)
+    241540 ms   10.28%  spark-java-sampler-1 (x6)
+    120795 ms    5.14%  spark-worker-pool-1-thread (x3)
+     80530 ms    3.43%  FileSystemWatchService
+     40265 ms    1.71%  Common-Cleaner
+     40265 ms    1.71%  Finalizer
+     40265 ms    1.71%  JNA Cleaner
+     40265 ms    1.71%  LanServerPinger (x1)
+     40265 ms    1.71%  Netty Server IO (x1)
+     40265 ms    1.71%  RCON Client /127.0.0.1 (x1)
+     40265 ms    1.71%  RCON Listener (x1)
+     40265 ms    1.71%  Reference Handler
+     40265 ms    1.71%  Server thread
+     40265 ms    1.71%  Thread (x1)
+     40265 ms    1.71%  Timer hack thread
+     40265 ms    1.71%  Yggdrasil Key Fetcher
+     40265 ms    1.71%  spark-monitoring-thread
+     29780 ms    1.27%  IO-Worker (x2)
+     10160 ms    0.43%  modloading-worker (x1)
+
+################ Server thread  total=40265 ms ################
+
+--- TOP SELF (+ 调用者归因) ---
+ 11.19%       4505 ms  jdk.internal.misc.Unsafe.park
+            <- 100.0% 由 java.util.concurrent.locks.LockSupport.parkNanos
+  5.97%       2405 ms  net.minecraft.world.level.BlockCollisions.handler$zza000$fasterai$computeNext
+            <- 118.5% 由 net.minecraft.world.level.BlockCollisions.computeNext
+  5.39%       2170 ms  net.minecraft.world.entity.ai.Brain.handler$zzb000$fasterai$startEachNonRunningBehavior
+            <- 369.6% 由 net.minecraft.world.entity.ai.Brain.m_21957_
+  4.91%       1975 ms  net.minecraft.world.level.LevelReader.m_46819_
+            <- 108.6% 由 net.minecraft.world.level.Level.m_6325_
+  4.28%       1725 ms  net.minecraft.world.level.Level$$Lambda$7331/0x0000028094f2b5a8.m_260972_
+            <-  99.7% 由 net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesTypedFast
+            <-   0.3% 由 net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
+  3.80%       1530 ms  net.minecraft.server.level.ChunkMap.m_140421_
+            <- 122.2% 由 net.minecraft.server.level.ServerChunkCache.m_8490_
+  2.82%       1135 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.m_257510_
+            <- 134.4% 由 net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.m_257510_
+            <-  63.9% 由 net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$4.m_257510_
+            <-  36.6% 由 net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$1.m_257510_
+  2.69%       1085 ms  net.minecraft.world.entity.ai.Brain.handler$zzb000$fasterai$tickEachRunningBehavior
+            <- 191.2% 由 net.minecraft.world.entity.ai.Brain.m_21963_
+  2.48%       1000 ms  com.lisheng.fasterentity.async.PathSnapshot.capture
+            <- 101.5% 由 com.lisheng.fasterentity.async.AsyncPathManager.tryCreatePath
+  2.21%        890 ms  net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
+            <- 152.8% 由 net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesFast
+            <-   0.6% 由 net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesTypedFast
+  2.12%        855 ms  com.lisheng.fasterentity.ai.EntityDistanceSorter.sortByDistanceSquared
+            <- 144.4% 由 net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.handler$zzh000$fasterai$doTick
+  2.09%        840 ms  net.minecraft.server.level.ChunkMap.m_140258_
+            <- 100.0% 由 net.minecraft.server.level.ChunkMap.m_198874_
+  1.75%        705 ms  java.util.ImmutableCollections$SetN.probe
+            <- 100.0% 由 java.util.ImmutableCollections$SetN.contains
+  1.65%        665 ms  net.minecraft.server.level.ServerChunkCache.m_8490_
+            <- 499.2% 由 net.minecraft.server.level.ServerChunkCache.m_201698_
+  1.63%        655 ms  net.minecraft.server.level.ChunkMap.m_140353_
+            <- 279.4% 由 net.minecraft.server.level.ChunkMap.m_140280_
+  1.58%        635 ms  net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesFast
+            <- 314.2% 由 net.minecraft.world.level.entity.EntitySection.m_260830_
+  1.30%        525 ms  net.minecraft.world.level.PathNavigationRegion.<init>
+            <- 100.0% 由 com.lisheng.fasterentity.async.AsyncPathManager.tryCreatePath
+  1.23%        495 ms  com.lisheng.fasterentity.async.AsyncPathManager.onNavigationTickOrQuery
+            <-  60.6% 由 net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterai$beforeIsDone
+            <-  37.4% 由 net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterai$beforeTick
+            <-   2.0% 由 net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterai$beforeGetPath
+  1.17%        470 ms  com.google.common.collect.Iterators$5.computeNext
+            <- 100.0% 由 com.google.common.collect.AbstractIterator.tryToComputeNext
+  1.17%        470 ms  net.minecraft.world.phys.shapes.VoxelShape.m_83256_
+            <-  94.7% 由 net.minecraft.world.phys.shapes.VoxelShape.m_166063_
+            <-   4.3% 由 net.minecraft.world.phys.shapes.VoxelShape.m_83245_
+            <-   1.1% 由 net.minecraft.world.phys.shapes.VoxelShape.m_83297_
+  1.08%        435 ms  net.minecraft.world.level.LevelReader.m_151572_
+            <-  87.4% 由 net.minecraft.world.entity.Entity.m_146899_
+            <-  12.6% 由 net.minecraft.world.level.LevelReader.m_46812_
+  1.01%        405 ms  it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get
+            <- 100.0% 由 net.minecraft.server.level.TickingTracker.m_6172_
+  0.94%        380 ms  com.lisheng.fasterentity.ai.EntityDistanceSorter.insertionSort
+            <- 100.0% 由 com.lisheng.fasterentity.ai.EntityDistanceSorter.sortByDistanceSquared
+  0.92%        370 ms  java.util.HashMap$HashIterator.nextNode
+            <- 100.0% 由 java.util.HashMap$KeyIterator.next
+  0.91%        365 ms  net.minecraft.world.entity.ai.behavior.Behavior.m_22543_
+            <- 100.0% 由 net.minecraft.world.entity.ai.behavior.Behavior.m_22554_
+  0.89%        360 ms  net.minecraft.world.level.NaturalSpawner.m_186524_
+            <- 108.3% 由 net.minecraft.server.level.ServerChunkCache.m_8490_
+  0.83%        335 ms  java.util.stream.StreamOpFlag.fromCharacteristics
+            <- 100.0% 由 java.util.stream.StreamSupport.stream
+  0.82%        330 ms  it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap.getOrDefault
+            <- 100.0% 由 net.minecraft.server.level.ChunkMap.m_198874_
+  0.72%        290 ms  net.minecraft.world.entity.ai.Brain.m_257414_
+            <- 101.7% 由 net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.m_257510_
+  0.72%        290 ms  java.util.stream.Sink$ChainedReference.cancellationRequested
+            <- 241.4% 由 java.util.stream.Sink$ChainedReference.cancellationRequested
+            <-  37.9% 由 java.util.stream.ReferencePipeline$7$1.accept
+            <-  37.9% 由 java.util.stream.ReferencePipeline$7$1.cancellationRequested
+  0.65%        260 ms  net.minecraft.world.entity.LivingEntity.m_8107_
+            <- 10248.1% 由 net.minecraft.world.entity.Mob.m_8107_
+  0.65%        260 ms  net.minecraft.world.level.gameevent.GameEventDispatcher.m_245905_
+            <- 100.0% 由 net.minecraft.server.level.ServerLevel.m_214171_
+  0.62%        250 ms  net.minecraft.world.entity.ai.attributes.AttributeMap.m_22146_
+            <- 100.0% 由 net.minecraft.world.entity.LivingEntity.m_21051_
+  0.62%        250 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
+            <-  74.0% 由 net.minecraft.world.level.entity.EntitySectionStorage.handler$zze000$fasterai$forEachAccessibleFast
+            <-  24.0% 由 net.minecraft.world.level.entity.PersistentEntitySectionManager.m_202165_
+            <-   2.0% 由 net.minecraft.world.level.lighting.DataLayerStorageMap.m_75532_
+  0.60%        240 ms  java.util.stream.ReferencePipeline$3$1.accept
+            <- 125.0% 由 java.util.Spliterators$IteratorSpliterator.tryAdvance
+            <- 102.1% 由 java.util.ArrayList$ArrayListSpliterator.forEachRemaining
+            <-  50.0% 由 java.util.ArrayList$ArrayListSpliterator.tryAdvance
+  0.60%        240 ms  net.minecraft.world.entity.ai.Brain.m_21949_
+            <- 1920.8% 由 net.minecraft.world.entity.ai.Brain.m_21865_
+  0.56%        225 ms  net.minecraft.world.phys.shapes.VoxelShape.m_83281_
+            <-  64.4% 由 net.minecraft.world.phys.shapes.VoxelShape.m_83245_
+            <-  15.6% 由 net.minecraft.world.level.pathfinder.WalkNodeEvaluator.m_77611_
+            <-  11.1% 由 net.minecraft.world.level.BlockCollisions.handler$zza000$fasterai$computeNext
+  0.56%        225 ms  net.minecraft.world.entity.ai.Brain.m_21976_
+            <- 100.0% 由 net.minecraft.world.entity.ai.Brain.m_21865_
+  0.55%        220 ms  net.minecraft.world.level.Level.m_7925_
+            <- 113.6% 由 net.minecraft.world.level.BlockCollisions.m_186411_
+  0.52%        210 ms  java.util.stream.AbstractPipeline.wrapSink
+            <- 100.0% 由 java.util.stream.AbstractPipeline.wrapAndCopyInto
+  0.50%        200 ms  net.minecraft.server.level.DistanceManager$FixedPlayerDistanceChunkTracker.m_6410_
+            <-  97.5% 由 net.minecraft.server.level.DistanceManager.m_140847_
+            <-   2.5% 由 net.minecraft.server.level.DistanceManager.m_140805_
+  0.48%        195 ms  com.google.common.collect.Maps.newEnumMap
+            <- 100.0% 由 net.minecraft.world.item.enchantment.Enchantment.m_44684_
+  0.47%        190 ms  java.lang.Thread.yield
+            <- 100.0% 由 net.minecraft.util.thread.BlockableEventLoop.m_5667_
+  0.46%        185 ms  net.minecraft.world.phys.shapes.CollisionContext.m_82750_
+            <-  83.8% 由 net.minecraft.world.level.BlockCollisions.<init>
+            <-  16.2% 由 net.minecraft.world.level.ClipContext.<init>
+  0.45%        180 ms  java.lang.ThreadLocal$ThreadLocalMap.getEntryAfterMiss
+            <- 100.0% 由 java.lang.ThreadLocal$ThreadLocalMap.getEntry
+
+--- TOP INCLUSIVE ---
+100.00%      40265 ms  java.lang.Thread.run
+100.00%      40265 ms  net.minecraft.server.MinecraftServer.m_130011_
+100.00%      40265 ms  net.minecraft.server.MinecraftServer.m_206580_
+100.00%      40265 ms  net.minecraft.server.MinecraftServer$$Lambda$6603/0x0000028094d9e098.run
+ 87.94%      35410 ms  net.minecraft.server.MinecraftServer.m_5705_
+ 87.51%      35235 ms  net.minecraft.server.MinecraftServer.m_5703_
+ 87.51%      35235 ms  net.minecraft.server.dedicated.DedicatedServer.m_5703_
+ 87.43%      35205 ms  net.minecraft.server.level.ServerLevel.m_8793_
+ 74.07%      29825 ms  net.minecraft.world.level.entity.EntityTickList.m_156910_
+ 74.01%      29800 ms  net.minecraft.server.level.ServerLevel$$Lambda$7108/0x0000028094ecd8e0.accept
+ 74.01%      29800 ms  net.minecraft.server.level.ServerLevel.m_184063_
+ 73.77%      29705 ms  net.minecraft.server.level.ServerLevel.m_8647_
+ 73.77%      29705 ms  net.minecraft.server.level.ServerLevel$$Lambda$7316/0x0000028094f28bd0.accept
+ 73.77%      29705 ms  net.minecraft.world.level.Level.m_46653_
+
+--- 模块 rollup (SELF) ---
+ 27.93%      11245 ms  MC 其他
+ 25.90%      10430 ms  JDK/fastutil
+ 25.63%      10320 ms  MC world.level 其他
+ 10.69%       4305 ms  MC 区块调度 (ChunkMap/Holder/Ticket)
+  8.90%       3585 ms  mod:com
+  0.53%        215 ms  mod:net
+  0.19%         75 ms  MC server.level 其他
+  0.14%         55 ms  mod:me
+  0.04%         15 ms  MC 光照 / Starlight
+  0.04%         15 ms  MC 世界生成 levelgen
+  0.01%          5 ms  com.mojang
+
+################ Worker-Main (x18)  total=699550 ms ################
+
+--- TOP SELF (+ 调用者归因) ---
+100.00%     699550 ms  jdk.internal.misc.Unsafe.park
+            <-  94.2% 由 java.util.concurrent.locks.LockSupport.park
+            <-   5.8% 由 java.util.concurrent.locks.LockSupport.parkUntil
+
+--- TOP INCLUSIVE ---
+100.00%     699550 ms  java.util.concurrent.ForkJoinPool.awaitWork
+100.00%     699550 ms  java.util.concurrent.ForkJoinWorkerThread.run
+100.00%     699550 ms  jdk.internal.misc.Unsafe.park
+100.00%     699550 ms  java.util.concurrent.ForkJoinPool.runWorker
+ 94.24%     659285 ms  java.util.concurrent.locks.LockSupport.park
+  5.76%      40265 ms  java.util.concurrent.locks.LockSupport.parkUntil
+
+--- 模块 rollup (SELF) ---
+100.00%     699550 ms  JDK/fastutil
+
+################ IO-Worker (x2)  total=29780 ms ################
+
+--- TOP SELF (+ 调用者归因) ---
+ 99.97%      29770 ms  jdk.internal.misc.Unsafe.park
+            <- 100.0% 由 java.util.concurrent.locks.LockSupport.parkNanos
+  0.02%          5 ms  java.util.concurrent.SynchronousQueue.isEmpty
+            <- 100.0% 由 java.util.concurrent.ThreadPoolExecutor.processWorkerExit
+  0.02%          5 ms  java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire
+            <- 100.0% 由 java.util.concurrent.locks.ReentrantLock$Sync.lock
+
+--- TOP INCLUSIVE ---
+100.00%      29780 ms  java.lang.Thread.run
+100.00%      29780 ms  java.util.concurrent.ThreadPoolExecutor$Worker.run
+100.00%      29780 ms  java.util.concurrent.ThreadPoolExecutor.runWorker
+ 99.97%      29770 ms  java.util.concurrent.SynchronousQueue.poll
+ 99.97%      29770 ms  java.util.concurrent.locks.LockSupport.parkNanos
+ 99.97%      29770 ms  java.util.concurrent.SynchronousQueue$TransferStack.transfer
+ 99.97%      29770 ms  java.util.concurrent.ThreadPoolExecutor.getTask
+ 99.97%      29770 ms  jdk.internal.misc.Unsafe.park
+  0.03%         10 ms  java.util.concurrent.ThreadPoolExecutor.processWorkerExit
+  0.02%          5 ms  java.util.concurrent.SynchronousQueue.isEmpty
+  0.02%          5 ms  java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire
+  0.02%          5 ms  java.util.concurrent.locks.ReentrantLock.lock
+  0.02%          5 ms  java.util.concurrent.locks.ReentrantLock$Sync.lock
+
+--- 模块 rollup (SELF) ---
+100.00%      29780 ms  JDK/fastutil
+
+(thread not present: Chunk Render Task Executor)
+
+(thread not present: Render thread)

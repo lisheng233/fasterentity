@@ -1,0 +1,22 @@
+# FasterAI v1.1.0 full OFF/ON paired A/B — 2026-12-19 09:21:21
+# OFF = all optimization flags false, los=1; ON = resetflags (config: threads=16, all on, maxRadius=64)
+ALL_OFF_1     | avg= 40.29 ms p50= 36.98 p95= 67.79 max=101.12 | TPS=20.07 | mobs z=1000->1000 v=50->50 | flags_ok=False | flags[async=false goal=false brain=false brainMoveTo=false data=false lookup=false broadphase=false chunk=false blockcache=false collision=false fluid=false ladder=false tracking=false los=1] pool=0 configured=16 | submitted=0 path=0 null=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us sections=0.0 | v1.1.0 all optimizations OFF (vanilla behaviour)
+ALL_ON_1      | avg= 12.02 ms p50= 11.73 p95= 16.60 max= 19.93 | TPS=20.00 | mobs z=1000->1000 v=50->50 | flags_ok=False | flags[async=true goal=true brain=true brainMoveTo=true data=true lookup=true broadphase=true chunk=true blockcache=true collision=true fluid=true ladder=true tracking=true los=1] pool=16 configured=16 | submitted=20957 path=20471 null=0 workerErrors=0 brainMob=0 | avgSnap=16.7us avgCompute=178.0us sections=41.1 | v1.1.0 all optimizations ON, 16 threads
+ALL_OFF_2     | avg= 27.33 ms p50= 26.21 p95= 35.56 max= 48.17 | TPS=20.00 | mobs z=1000->1000 v=50->50 | flags_ok=False | flags[async=false goal=false brain=false brainMoveTo=false data=false lookup=false broadphase=false chunk=false blockcache=false collision=false fluid=false ladder=false tracking=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us sections=0.0 | v1.1.0 all optimizations OFF (vanilla behaviour)
+ALL_ON_2      | avg= 26.09 ms p50= 18.45 p95= 47.72 max= 83.63 | TPS=20.07 | mobs z=1000->1000 v=50->50 | flags_ok=False | flags[async=true goal=true brain=true brainMoveTo=true data=true lookup=true broadphase=true chunk=true blockcache=true collision=true fluid=true ladder=true tracking=true los=1] pool=16 configured=16 | submitted=20140 path=19733 null=0 workerErrors=0 brainMob=0 | avgSnap=19.6us avgCompute=181.6us sections=41.0 | v1.1.0 all optimizations ON, 16 threads
+
+=== SUMMARY ALL (2 ON / 2 OFF trials) ===
+ON  (2): avg=19.05 ms p50=15.09 p95=32.16 | runs=[12.02, 26.09]
+OFF (2): avg=33.81 ms p50=31.59 p95=51.68 | runs=[40.29, 27.33]
+delta(ON-OFF): -14.76 ms/tick (-43.6%)
+speedup OFF/ON: 1.77x | p95 reduction: -37.8%
+BRAIN_OFF_1   | avg= 69.05 ms p50= 61.08 p95=106.89 max=129.46 | TPS=14.97 | mobs z=50->50 v=1000->1000 | flags_ok=False | flags[async=false goal=false brain=false brainMoveTo=false data=false lookup=false broadphase=false chunk=false blockcache=false collision=false fluid=false ladder=false tracking=false los=1] pool=0 configured=16 | submitted=0 path=0 null=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us sections=0.0 | v1.1.0 all optimizations OFF (vanilla behaviour)
+BRAIN_ON_1    | avg= 36.59 ms p50= 33.81 p95= 58.42 max= 93.49 | TPS=20.04 | mobs z=50->50 v=1000->1000 | flags_ok=False | flags[async=true goal=true brain=true brainMoveTo=true data=true lookup=true broadphase=true chunk=true blockcache=true collision=true fluid=true ladder=true tracking=true los=1] pool=16 configured=16 | submitted=15906 path=15877 null=0 workerErrors=0 brainMob=0 | avgSnap=43.0us avgCompute=1013.9us sections=62.4 | v1.1.0 all optimizations ON, 16 threads
+BRAIN_OFF_2   | avg= 52.89 ms p50= 51.33 p95= 65.21 max= 72.88 | TPS=19.16 | mobs z=50->50 v=1000->1000 | flags_ok=False | flags[async=false goal=false brain=false brainMoveTo=false data=false lookup=false broadphase=false chunk=false blockcache=false collision=false fluid=false ladder=false tracking=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us sections=0.0 | v1.1.0 all optimizations OFF (vanilla behaviour)
+BRAIN_ON_2    | avg= 17.47 ms p50= 17.52 p95= 20.41 max= 25.33 | TPS=20.00 | mobs z=50->50 v=1000->1000 | flags_ok=False | flags[async=true goal=true brain=true brainMoveTo=true data=true lookup=true broadphase=true chunk=true blockcache=true collision=true fluid=true ladder=true tracking=true los=1] pool=16 configured=16 | submitted=15637 path=15614 null=0 workerErrors=0 brainMob=0 | avgSnap=22.7us avgCompute=414.2us sections=62.5 | v1.1.0 all optimizations ON, 16 threads
+
+=== SUMMARY BRAIN (2 ON / 2 OFF trials) ===
+ON  (2): avg=27.03 ms p50=25.66 p95=39.41 | runs=[36.59, 17.47]
+OFF (2): avg=60.97 ms p50=56.20 p95=86.05 | runs=[69.05, 52.89]
+delta(ON-OFF): -33.94 ms/tick (-55.7%)
+speedup OFF/ON: 2.26x | p95 reduction: -54.2%

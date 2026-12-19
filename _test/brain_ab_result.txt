@@ -1,0 +1,5 @@
+BRAIN_ON_1   brain_on=1 | avg= 90.92 p50= 81.85 p95=174.87 max=255.98 ms | TPS=10.62 | mobs 1000->1000/50->50 | flags[async=true goal=true brain=true los=1] submitted=606 path=589 null=0 workerErrors=0 brainMob=8740 avgSnap=44.4us avgCompute=162.0us
+BRAIN_OFF_2  brain_on=0 | avg= 96.57 p50= 84.73 p95=156.06 max=221.03 ms | TPS=10.94 | mobs 1000->1000/50->50 | flags[async=true goal=true brain=false los=1] submitted=608 path=585 null=0 workerErrors=0 brainMob=9216 avgSnap=41.8us avgCompute=149.1us
+BRAIN_ON_3   brain_on=1 | avg=112.24 p50= 94.67 p95=176.85 max=269.87 ms | TPS= 9.00 | mobs 1000->1000/50->50 | flags[async=true goal=true brain=true los=1] submitted=563 path=546 null=0 workerErrors=0 brainMob=8595 avgSnap=43.7us avgCompute=176.1us
+BRAIN_OFF_4  brain_on=0 | avg= 74.32 p50= 74.97 p95=135.80 max=279.07 ms | TPS=13.10 | mobs 1000->1000/50->50 | flags[async=true goal=true brain=false los=1] submitted=650 path=629 null=0 workerErrors=0 brainMob=9905 avgSnap=42.8us avgCompute=180.4us
+SUMMARY: ON avg=101.58 ms p95=175.86 | OFF avg=85.44 ms p95=145.93 | delta=+16.14 ms (+18.9%)

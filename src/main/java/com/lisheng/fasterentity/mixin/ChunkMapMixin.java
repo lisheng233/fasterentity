@@ -1,0 +1,95 @@
+package com.lisheng.fasterentity.mixin;
+
+import com.lisheng.fasterentity.bridge.TrackedEntityDuck;
+import com.lisheng.fasterentity.config.FeatureFlags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.DistanceManager;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * {@code ChunkMap.tick()} 实体追踪循环优化：
+ * 原版对 entityMap 中每个被追踪实体每 tick 都调用 {@code SectionPos.of(entity)}（新建 SectionPos）与
+ * {@code sectionPos.chunk().toLong()}（新建 ChunkPos），并用 SectionPos.equals 判断区块段是否变化；
+ * 1000+ 实体场景下每 tick 产生大量短命对象与重复的 {@code DistanceManager.inEntityTickingRange} 查询。
+ *
+ * <p>这里保持完全相同的逻辑与顺序，但：
+ * <ul>
+ *   <li>直接用 {@code entity.blockPosition()} 计算 section 坐标并与 {@code lastSectionPos} 的 x/y/z 比较，
+ *       只有真的跨区块段时才分配新的 {@code SectionPos} 并调用 {@code updatePlayers}；</li>
+ *   <li>用 {@code ChunkPos.asLong(sx, sz)} 直接得到 chunk key（不分配 ChunkPos）；</li>
+ *   <li>同一 tick 内缓存上一次 chunk 的 {@code inEntityTickingRange} 结果（实体 id 通常按空间相邻分配，命中率高）。</li>
+ * </ul>
+ * 与 {@code ServerEntityMixin} 的无观察者跳过共同由 {@code ai.fastUnobservedTracking}（toggle tracking）控制；
+ * 关闭时原版 {@code tick()} 照常执行。
+ */
+@Mixin(value = ChunkMap.class, priority = 1100)
+public abstract class ChunkMapMixin {
+
+    @Unique private final long[] fasterai$tickingKeys = new long[16];
+    @Unique private final boolean[] fasterai$tickingValues = new boolean[16];
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void fasterai$tickFast(CallbackInfo ci) {
+        if (!FeatureFlags.fastUnobservedTracking) {
+            return;
+        }
+        ChunkMapAccessor accessor = (ChunkMapAccessor) (Object) this;
+        List<ServerPlayer> changedPlayers = new ArrayList<>();
+        List<ServerPlayer> players = accessor.fasterai$level().players();
+        DistanceManager distanceManager = ((ChunkMap) (Object) this).getDistanceManager();
+        long[] tickingKeys = this.fasterai$tickingKeys;
+        boolean[] tickingValues = this.fasterai$tickingValues;
+        for (int i = 0; i < tickingKeys.length; i++) {
+            tickingKeys[i] = Long.MIN_VALUE;
+        }
+        for (Object value : accessor.fasterai$entityMap().values()) {
+            TrackedEntityDuck tracked = (TrackedEntityDuck) value;
+            SectionPos last = tracked.fasterai$lastSectionPos();
+            Entity entity = tracked.fasterai$entity();
+            BlockPos pos = entity.blockPosition();
+            int sx = SectionPos.blockToSectionCoord(pos.getX());
+            int sy = SectionPos.blockToSectionCoord(pos.getY());
+            int sz = SectionPos.blockToSectionCoord(pos.getZ());
+            boolean changed = last == null || last.x() != sx || last.y() != sy || last.z() != sz;
+            if (changed) {
+                tracked.fasterai$updatePlayers(players);
+                if (entity instanceof ServerPlayer player) {
+                    changedPlayers.add(player);
+                }
+                tracked.fasterai$setLastSectionPos(SectionPos.of(pos));
+            }
+            long chunkKey = ChunkPos.asLong(sx, sz);
+            int slot = (sx * 5 + sz) & 15;
+            boolean ticking;
+            if (tickingKeys[slot] == chunkKey) {
+                ticking = tickingValues[slot];
+            } else {
+                ticking = distanceManager.inEntityTickingRange(chunkKey);
+                tickingKeys[slot] = chunkKey;
+                tickingValues[slot] = ticking;
+            }
+            if ((changed || ticking) && tracked.fasterai$shouldSendChanges()) {
+                tracked.fasterai$sendChanges();
+            }
+        }
+        if (!changedPlayers.isEmpty()) {
+            for (Object value : accessor.fasterai$entityMap().values()) {
+                ((TrackedEntityDuck) value).fasterai$updatePlayers(changedPlayers);
+            }
+        }
+        ci.cancel();
+    }
+}
