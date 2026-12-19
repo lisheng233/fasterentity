@@ -41,7 +41,11 @@ public abstract class ChunkMapMixin {
     @Unique private final boolean[] fasterai$tickingValues = new boolean[16];
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    // 必须带描述符：ChunkMap 有两个 tick 重载。只写 "tick" 时注解处理器会把它重映射成
+    // tick(BooleanSupplier)（m_140280_，负责 POI 与区块卸载），导致下面 cancel 掉的是
+    // 原版卸载流程而不是实体追踪循环 —— 区块永不卸载，退出时 stopServer 的 hasWork 循环卡死。
+    // 实体追踪循环是无参的 tick()（m_140421_）。
+    @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true)
     private void fasterai$tickFast(CallbackInfo ci) {
         if (!FeatureFlags.fastUnobservedTracking) {
             return;
