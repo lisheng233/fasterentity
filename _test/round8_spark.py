@@ -12,7 +12,7 @@ from stress_48x48 import parse_perf, parse_status, cleanup_entities, entity_coun
 
 JAR = BASE / "build" / "libs" / "fasterai-1.1.0.jar"
 SPARK = Path(r"D:/programs/mc/.minecraft/versions/The Immortal Path Of Yvanchu 1.20.1-1.0pre/mods/spark-1.10.53-forge.jar")
-OUT = BASE / "_test" / "round8_arena_ON.sparkprofile"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else BASE / "_test" / "round8_arena_ON.sparkprofile"
 
 
 def log(msg=""):

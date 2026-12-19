@@ -126,7 +126,7 @@
 - **ChunkMap 实体追踪 tick 无分配化**（`ChunkMapMixin` + `ChunkMapAccessor` + `TrackedEntityMixin`，同属 `ai.fastUnobservedTracking`）：原版 `ChunkMap.tick` 对每个被追踪实体每 tick 都 `SectionPos.of(entity)` 新建 `SectionPos`、`sectionPos.chunk().toLong()` 新建 `ChunkPos` 并调用 `SectionPos.equals` 与 `DistanceManager.inEntityTickingRange`。重写后的循环直接用 `entity.blockPosition()` 计算 section 坐标与 `lastSectionPos` 的 x/y/z 比较（只有真的跨段才分配新 `SectionPos` 并 `updatePlayers`），用 `ChunkPos.asLong(sx,sz)` 得到 chunk key，并在同一 tick 内用 16 槽直接映射缓存 `inEntityTickingRange` 结果；在调用 `sendChanges()` 前还通过 `ServerEntityDuck#fasterai$shouldSync()` 判断是否需要同步（与 `ServerEntityMixin` 同一判定：有观察者或是 `ServerPlayer`），无观察者时连方法调用都省去；逻辑与顺序与原版一致。
 - **`ServerChunkCache.getChunk` 主线程 FULL 区块同 tick 缓存**（`ServerChunkCacheMixin`，`ai.fastChunkLookup`，toggle `chunk`）：原版只有 4 槽 `lastChunk` 缓冲，而高速 AI/寻路/碰撞每 tick 会在同一批区块上反复查询（`Level.getBlockState`/`getChunkForCollisions`、`PathNavigationRegion` 构造对每只生物遍历约 64 个区块等），4 槽缓冲几乎每轮未命中并反复进入 `getChunkFutureMainThread` 与 map 查找。这里在主线程上维护「当前 gameTime 内已加载 FULL 区块」的 `Long2ObjectOpenHashMap<ChunkAccess>` 缓存：HEAD 命中直接返回，未命中走原版并在 RETURN 缓存非 null 结果，gameTime 变化整表清空（每 tick 自动失效，不返回跨 tick 卸载/重建的旧区块；区块对象本身不变，tick 内方块更新实时可见）。
 - **实体同 tick 方块状态查询缓存**（`EntityMixin`，`ai.fastEntityBlockCache`，toggle `blockcache`）：`getOnPos(float)` / `getBlockStateOnLegacy()` / `getBlockStateOn()` 按 `tickCount + BlockPos` 缓存 `level.getBlockState` 结果，避免 `Entity.move`/`getOnPosLegacy`/`getBlockStateOnLegacy` 在同一 tick 内对同一支撑方块重复查区块；tick 变化自动失效。
-- **`LivingEntity.onClimbable()` 同 tick 结果缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`，toggle `ladder`）：Forge 默认 `fullBoundingBoxLadders=true`，每次 `onClimbable()` 都遍历碰撞箱覆盖的所有方块、逐个 `level.getBlockState` 并做 `CLIMBABLE` 标签查询（`Holder.Reference → SetN.contains`）；而 `onClimbable()` 会被 `isPushable()`（密集挤压时每对相邻实体都会调用）与 `aiStep` 每 tick 多次触发。这里按 `tickCount + blockPosition + 碰撞箱覆盖方块范围` 缓存同 tick 结果，命中时直接返回并在存在梯子时恢复 `lastClimbablePos`；未命中时才调用原版 `ForgeHooks.isLivingOnLadder`；旁观者走原版。spark 中 `SetN.probe` 从 815 ms 降到 325 ms（−60%），`onClimbable` inclusive 从 970 ms 降到 315 ms（−67%）。
+- **`LivingEntity.onClimbable()` 同 tick 结果缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`，toggle `ladder`）：Forge 默认 `fullBoundingBoxLadders=true`，每次 `onClimbable()` 都遍历碰撞箱覆盖的所有方块、逐个 `level.getBlockState` 并做 `CLIMBABLE` 标签查询（`Holder.Reference → SetN.contains`）；而 `onClimbable()` 会被 `isPushable()`（密集挤压时每对相邻实体都会调用）与 `aiStep` 每 tick 多次触发。这里按 `tickCount + blockPosition 引用 + AABB 引用` 缓存同 tick 结果（`AABB` 字段均为 final 且 `setBoundingBox` 总替换引用，`BlockPos` 不可变、`blockPosition()` 只在跨方块时换新对象，因此两次引用比较即可代表当前碰撞箱/方块位置，命中时无需再做 6 次 `floor/ceil` 与 9 个整数字段比较），命中时直接返回并在存在梯子时恢复 `lastClimbablePos`；未命中时才调用原版 `ForgeHooks.isLivingOnLadder`；旁观者走原版。spark 中 `SetN.probe` 从 815 ms 降到 325 ms（−60%），`onClimbable` inclusive 从 970 ms 降到 315 ms（−67%）；第 9 轮进一步改为引用比较后，1000 僵尸围场 20 s profile 中 `LivingEntity.onClimbable` 自耗时从 295 ms 降到 225 ms（−24%）。
 
 ### 2.5 可选：视线缓存跨 tick 复用
 
@@ -152,7 +152,7 @@
 | `ai.fastEntityBlockCache` | `true` | 实体 `getOnPos` / `getBlockStateOnLegacy` / `getBlockStateOn` 的同 tick 方块状态缓存 |
 | `ai.fastBlockCollisions` | `true` | `BlockCollisions` 显式坐标遍历 + 空区块段跳段 + `LevelChunkSection` 直读 |
 | `ai.fastFluidCheck` | `true` | 实体流体扫描快速跳过（区块段缓存是否含流体；AABB 全无流体时直接返回） |
-| `ai.fastLadderCheck` | `true` | `LivingEntity.onClimbable()` 同 tick 结果缓存（`tickCount + blockPosition + 碰撞箱方块范围` 命中直接返回） |
+| `ai.fastLadderCheck` | `true` | `LivingEntity.onClimbable()` 同 tick 结果缓存（`tickCount + blockPosition 引用 + AABB 引用` 命中直接返回） |
 | `ai.fastUnobservedTracking` | `true` | 实体追踪/同步优化：`ChunkMap.tick` 无分配 section 比较 + ticking 范围缓存；无追踪玩家时跳过 `ServerEntity.sendChanges` 包构造（玩家自身除外） |
 | `ai.lineOfSightCacheTicks` | `1` | 1 = 原版；2..20 = 视线缓存复用 N tick（轻微行为变化） |
 | `asyncPathfinding.enabled` | `true` | 异步寻路总开关 |
@@ -400,7 +400,7 @@
 - `BrainMixin`：运行中行为位图（`long[]` 按下标升序 tick；`tryStart` 成功置位、`tickOrStop` 后清理、`stopAll` 清空、重建时按当前状态重建）；`Brain` 构造后用 `IdentityHashMap` 替换 `memories`（单例键，语义一致）。
 - `SecondaryPoiSensorMixin`：`secondaryPoi()` 为空（无职业村民）时直接 `eraseMemory(SECONDARY_JOB_SITE)`，跳过 405 格 `getBlockState` 扫描。
 - `ChunkMapMixin` + `ChunkMapAccessor` + `TrackedEntityMixin`：重写 `ChunkMap.tick` 实体追踪循环——按坐标比较 section（仅跨段才分配 `SectionPos`/`updatePlayers`）、`ChunkPos.asLong` 不分配 `ChunkPos`、8 槽 tick 内 `inEntityTickingRange` 缓存。
-- `LivingEntityMixin`（`ai.fastLadderCheck`，toggle `ladder`）：`onClimbable()` 同 tick 结果缓存（key = tickCount + blockPosition + 碰撞箱方块范围），命中时恢复 `lastClimbablePos` 副作用与原版一致，旁观者走原版。
+- `LivingEntityMixin`（`ai.fastLadderCheck`，toggle `ladder`）：`onClimbable()` 同 tick 结果缓存（第 9 轮起 key = tickCount + blockPosition 引用 + AABB 引用），命中时恢复 `lastClimbablePos` 副作用与原版一致，旁观者走原版。
 
 **正确性验证**：
 
@@ -521,6 +521,14 @@
 - **Spark（20 s，1000 僵尸 + 50 村民，16 线程全开，`submitted=15864, path=15627, workerErrors=0`）**：`WrappedGoal.getFlags` 退出热点榜；GoalSelector tick 5.94% wall / 9.4% active，耗时全部落在 Goal 本体 `canContinueToUse` / `canUse` / `tick` / `requiresUpdateEveryTick`；服务器线程空闲 36.77%（活跃约 12.6 s），活跃自热点为 `Level.getChunk` 5.39%、`ChunkMap.tick` 4.96%、`BlockCollisions.computeNext` 4.68%、`EntitySection.fasterai$tryQueryIndexed` 3.98%。
 - **噪声说明**：本轮 1000 僵尸服务器实测 MSPT 受宿主争用影响在 11~25 ms 间波动，未能给出可靠的端到端配对差值；以 `bpVerify`、异步统计、实体存活与 spark 热点变化作为验证依据。模组包圣地场景最终实测仍以 5.15 节为准（ON 4.30 ms vs OFF 11.75 ms）。
 - **产物**：`_test/round8_result.md`、`_test/round8_arena_ON.sparkprofile`、`_test/round8_arena_ON_analysis.txt`、`_test/round8_spark.py`、`_test/round8_verify.py`；最终 jar 160711 字节（sha256 `a5901293...fe16d`）已同步到整合包 `mods/`。
+
+### 5.17 第 9 轮：onClimbable 缓存命中路径优化
+
+- **变更**（`LivingEntityMixin`）：缓存 key 由 `tickCount + blockPosition 坐标 + 碰撞箱 6 个 floor/ceil 边界` 改为 `tickCount + blockPosition 引用 + AABB 引用`。`AABB` 六个坐标字段均为 `final`，`Entity.setBoundingBox` 总是替换引用；`BlockPos` 不可变，`Entity.blockPosition()` 返回缓存字段、仅在跨方块时创建新对象。因此命中路径只需两次引用比较，省去 6 次 `Mth.floor/ceil` 与 9 个整数字段比较；同时命中恢复 `lastClimbablePos` 时改用缓存的布尔结果判断，不再调用 `Optional.isPresent()`。语义（旁观者返回 false、未命中调用 `ForgeHooks.isLivingOnLadder`、命中恢复副作用）保持不变。
+- **实测**（1000 僵尸 + 50 抗性 V 村民，16 线程全开，20 s spark profile）：
+  - 优化前（`round8_arena_ON.sparkprofile`）：`LivingEntity.onClimbable` 自耗时 **295 ms**（1.48% wall / 2.34% active）。
+  - 优化后（`round9_arena_ON.sparkprofile`）：`LivingEntity.onClimbable` 自耗时 **225 ms**（1.13% wall / 1.84% active），**−70 ms（−24% wall，active 占比 −0.50 pp）**；`submitted=16000, path=15736, workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
+- **产物**：`_test/round9_result.md`、`_test/round9_arena_ON.sparkprofile`、`_test/round9_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`（支持传入输出路径）。最终 jar 160219 字节（sha256 `1e1828a7...93f2`）已同步到整合包 `mods/`。
 
 ---
 

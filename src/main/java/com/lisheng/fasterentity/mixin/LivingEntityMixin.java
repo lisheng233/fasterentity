@@ -2,7 +2,6 @@ package com.lisheng.fasterentity.mixin;
 
 import com.lisheng.fasterentity.config.FeatureFlags;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.ForgeHooks;
@@ -22,9 +21,11 @@ import java.util.Optional;
  * 而 {@code onClimbable()} 会被 {@code isPushable()}（密集挤压时每对相邻实体都会调用）、{@code aiStep} 等处每 tick 多次触发。
  * spark 显示 ladder 标签查询占服务器线程约 2.4%，并贡献了明显的 getBlockState 开销。
  *
- * <p>这里按 {@code tickCount + blockPosition + 碰撞箱覆盖的方块范围} 缓存同 tick 结果：
- * 命中时直接返回布尔值并在有梯子时恢复 {@code lastClimbablePos}（与原版副作用一致）；
- * 未命中时才调用原版 {@code ForgeHooks.isLivingOnLadder} 并更新 {@code lastClimbablePos}。
+ * <p>这里按 {@code tickCount + blockPosition 引用 + AABB 引用} 缓存同 tick 结果：
+ * 原版 {@link AABB} 所有字段均为 final、{@code Entity.setBoundingBox} 总是替换引用，{@code BlockPos} 不可变且
+ * {@code Entity.blockPosition} 只在跨方块时换新对象，因此两个引用比较就能代表当前碰撞箱/方块位置，避免每次命中都做
+ * 6 次 {@code Mth.floor/ceil} 与 9 个整数字段比较。命中时直接返回布尔值并在有梯子时恢复 {@code lastClimbablePos}
+ * （与原版副作用一致）；未命中时才调用原版 {@code ForgeHooks.isLivingOnLadder} 并更新 {@code lastClimbablePos}。
  * 旁观者直接交回原版返回 false。由 {@code ai.fastLadderCheck}（toggle ladder）控制，关闭时原版方法照常执行。
  */
 @Mixin(value = LivingEntity.class, priority = 1100)
@@ -33,15 +34,8 @@ public abstract class LivingEntityMixin {
     @Shadow private Optional<BlockPos> lastClimbablePos;
 
     @Unique private int fasterai$climbTick = Integer.MIN_VALUE;
-    @Unique private int fasterai$climbBpX;
-    @Unique private int fasterai$climbBpY;
-    @Unique private int fasterai$climbBpZ;
-    @Unique private int fasterai$climbX0;
-    @Unique private int fasterai$climbY0;
-    @Unique private int fasterai$climbZ0;
-    @Unique private int fasterai$climbX1;
-    @Unique private int fasterai$climbY1;
-    @Unique private int fasterai$climbZ1;
+    @Unique private BlockPos fasterai$climbBp;
+    @Unique private AABB fasterai$climbBb;
     @Unique private boolean fasterai$climbResult;
     @Unique private Optional<BlockPos> fasterai$climbFound = Optional.empty();
 
@@ -57,17 +51,8 @@ public abstract class LivingEntityMixin {
         int tick = self.tickCount;
         BlockPos bp = self.blockPosition();
         AABB bb = self.getBoundingBox();
-        int x0 = Mth.floor(bb.minX);
-        int y0 = Mth.floor(bb.minY);
-        int z0 = Mth.floor(bb.minZ);
-        int x1 = Mth.ceil(bb.maxX) - 1;
-        int y1 = Mth.ceil(bb.maxY) - 1;
-        int z1 = Mth.ceil(bb.maxZ) - 1;
-        if (this.fasterai$climbTick == tick
-            && this.fasterai$climbBpX == bp.getX() && this.fasterai$climbBpY == bp.getY() && this.fasterai$climbBpZ == bp.getZ()
-            && this.fasterai$climbX0 == x0 && this.fasterai$climbY0 == y0 && this.fasterai$climbZ0 == z0
-            && this.fasterai$climbX1 == x1 && this.fasterai$climbY1 == y1 && this.fasterai$climbZ1 == z1) {
-            if (this.fasterai$climbFound.isPresent()) {
+        if (this.fasterai$climbTick == tick && this.fasterai$climbBp == bp && this.fasterai$climbBb == bb) {
+            if (this.fasterai$climbResult) {
                 this.lastClimbablePos = this.fasterai$climbFound;
             }
             cir.setReturnValue(this.fasterai$climbResult);
@@ -79,15 +64,8 @@ public abstract class LivingEntityMixin {
             this.lastClimbablePos = ladderPos;
         }
         this.fasterai$climbTick = tick;
-        this.fasterai$climbBpX = bp.getX();
-        this.fasterai$climbBpY = bp.getY();
-        this.fasterai$climbBpZ = bp.getZ();
-        this.fasterai$climbX0 = x0;
-        this.fasterai$climbY0 = y0;
-        this.fasterai$climbZ0 = z0;
-        this.fasterai$climbX1 = x1;
-        this.fasterai$climbY1 = y1;
-        this.fasterai$climbZ1 = z1;
+        this.fasterai$climbBp = bp;
+        this.fasterai$climbBb = bb;
         this.fasterai$climbResult = result;
         this.fasterai$climbFound = ladderPos;
         cir.setReturnValue(result);
