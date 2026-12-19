@@ -16,6 +16,7 @@
     "EntitySectionMixin",
     "EntitySectionStorageAccessor",
     "EntitySectionStorageMixin",
+    "GoalMixin",
     "GoalSelectorMixin",
     "LevelChunkSectionMixin",
     "LivingEntityMixin",

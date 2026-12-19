@@ -1,5 +1,6 @@
 package com.lisheng.fasterentity.mixin;
 
+import com.lisheng.fasterentity.bridge.GoalFlagsDuck;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -40,22 +41,9 @@ public abstract class GoalSelectorMixin {
     @Unique private final WrappedGoal[] fasterai$locked = new WrappedGoal[4];
 
     @Unique
-    private static int fasterai$mask(EnumSet<Goal.Flag> flags) {
-        int mask = 0;
-        // Goal.Flag 的枚举顺序固定为 MOVE, LOOK, JUMP, TARGET（ordinal 0..3）
-        if (flags.contains(Goal.Flag.MOVE)) {
-            mask |= 1;
-        }
-        if (flags.contains(Goal.Flag.LOOK)) {
-            mask |= 2;
-        }
-        if (flags.contains(Goal.Flag.JUMP)) {
-            mask |= 4;
-        }
-        if (flags.contains(Goal.Flag.TARGET)) {
-            mask |= 8;
-        }
-        return mask;
+    private static int fasterai$flagsMask(WrappedGoal goal) {
+        // GoalMixin 在 Goal 上缓存 4 位掩码，setFlags 时失效；这里不再调用 getFlags()+4 次 EnumSet.contains
+        return ((GoalFlagsDuck) (Object) goal.getGoal()).fasterai$flagsMask();
     }
 
     @Unique
@@ -133,11 +121,11 @@ public abstract class GoalSelectorMixin {
         profilerFiller.push("goalCleanup");
 
         WrappedGoal[] goals = this.fasterai$goals();
-        int disabledMask = fasterai$mask(this.disabledFlags);
+        int disabledMask = GoalFlagsDuck.computeMask(this.disabledFlags);
         for (int i = 0; i < goals.length; i++) {
             WrappedGoal goal = goals[i];
             if (goal.isRunning()
-                && ((fasterai$mask(goal.getFlags()) & disabledMask) != 0 || !goal.canContinueToUse())) {
+                && ((fasterai$flagsMask(goal) & disabledMask) != 0 || !goal.canContinueToUse())) {
                 goal.stop();
             }
         }
@@ -157,11 +145,12 @@ public abstract class GoalSelectorMixin {
         for (int i = 0; i < goals.length; i++) {
             WrappedGoal goal = goals[i];
             if (!goal.isRunning()) {
-                int flagsMask = fasterai$mask(goal.getFlags());
+                int flagsMask = fasterai$flagsMask(goal);
                 if ((flagsMask & disabledMask) != 0 || !fasterai$canReplaceAll(goal, flagsMask)) {
                     continue;
                 }
                 if (goal.canUse()) {
+                    // 只有真正启动时才需要 EnumSet 来写入 locked 槽位
                     for (Goal.Flag flag : goal.getFlags()) {
                         int ordinal = flag.ordinal();
                         WrappedGoal previous = locked[ordinal];

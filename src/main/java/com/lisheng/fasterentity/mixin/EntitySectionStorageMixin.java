@@ -60,6 +60,19 @@ public abstract class EntitySectionStorageMixin {
         }
         Long2ObjectMap<EntitySection<?>> sections =
             ((EntitySectionStorageAccessor) (Object) this).fasterai$sections();
+        if (sections.isEmpty()) {
+            ci.cancel();
+            return;
+        }
+        // 常见的小碰撞箱只覆盖单个区块段：一次查表即可，省去嵌套循环与重复 key 计算
+        if (x0 == x1 && y0 == y1 && z0 == z1) {
+            EntitySection<?> section = sections.get(SectionPos.asLong(x0, y0, z0));
+            if (section != null && !section.isEmpty() && section.getStatus().isAccessible()) {
+                consumer.accept(section);
+            }
+            ci.cancel();
+            return;
+        }
         // 大范围查询（例如模组用整个维度包围盒做类型化扫描）不走坐标立方循环：
         // 坐标循环的代价是 O(nx*ny*nz)，对 ±3e7 的整维度箱会直接卡死主线程；
         // 这里直接遍历已加载的段集合，筛选出在范围内的段并按原版顺序排序后访问。

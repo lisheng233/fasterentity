@@ -85,7 +85,7 @@
 
 - 目标列表 `availableGoals` 仍是原来的 `LinkedHashSet`（兼容 `getAvailableGoals()`），但 `tick()` / `tickRunningGoals()` 遍历按需重建的 `WrappedGoal[]` 缓存数组，去掉每 tick 的 `LinkedHashSet` 迭代器与清理阶段的 `EnumMap.entrySet().iterator()`。
 - 用 4 格数组保存 `MOVE/LOOK/JUMP/TARGET` 锁（`Goal.Flag` 只有这 4 个），空槽对应原版 `NO_GOAL` 的语义（`priority < Integer.MAX_VALUE` 才可替换）。
-- 标志冲突用 4 次 `EnumSet.contains` 合成位掩码检查，不分配迭代器。
+- 标志冲突用缓存的 4 位掩码检查：`GoalMixin` 在 Goal 首次查询时由 `getFlags()` 计算掩码并缓存，`setFlags` 时标脏；`GoalSelectorMixin` 不再每 tick 对每个 Goal 调用 `WrappedGoal.getFlags()` 再做 4 次 `EnumSet.contains`，不分配迭代器。仅当 Goal 真正启动时才遍历 `goal.getFlags()` 写入 4 格锁数组。
 - 保留原版 profiler 节点名（`goalCleanup` / `goalUpdate` / `goalTick`）与判断顺序；`addGoal/removeGoal/removeAllGoals` 的 TAIL 注入只负责标脏缓存。
 
 ### 2.3 Brain 行为、记忆与传感器优化
@@ -109,10 +109,11 @@
 - **区块段内 4 格宽相索引**（`EntitySectionMixin` + `EntityMixin` + `ai.EntityBroadphase*`，`ai.fastEntityBroadphase`，toggle `broadphase`）：
   - 每个 16³ 区块段内部划分为 4×4×4 个 4 格见方的子格，四周各加 1 格 padding 以覆盖普通实体碰撞箱跨出属主区块段边界的情况，共 6×6×6 = 216 个桶（`Object[216]` 懒分配，仅非空子格创建小 `ArrayList`）；
   - 实体加入/移出区块段时挂在 `EntitySection.add/remove`，同段移动/尺寸变化通过 `Entity.setBoundingBox` 的 TAIL 通知更新（打包的 6×3 位局部子格范围不变时直接返回，零桶操作）；碰撞箱超出 padding 的超大实体（如末影龙）进入独立的 `oversized` 列表每次查询按顺序检查；
-  - 小范围查询（实体碰撞/挤压/小范围 AABB，覆盖子格数 ≤32）只扫描相关子格：用实体上的查询时间戳去重（跨多子格实体只收集一次），按实体加入时的 `order` 插入排序还原 `allInstances` / `byClass` 的原始顺序，再按原顺序调用 consumer（提前 `shouldAbort` 语义不变）；
-  - 大范围查询（如 32×32 的 `NearestLivingEntitySensor`）或空段/实体很少的段直接回退原始列表顺序遍历，避免去重与排序开销；
-  - 每个区块段维护 `indexedCount`，与 `storage.size()` 不一致时（例如存在非 `Entity` 的 `EntityAccess` 或直接构造的 `EntitySection`）自动回退原始列表遍历，保证不会漏查；诊断属性 `-Dfasterai.bpVerify=true` 会在每次宽相查询时与原始列表结果逐一比对并记录不一致次数（压测 280 万次查询 0 不一致）。
-- **`EntitySectionStorage` 直接坐标查表 + 大范围查询优化**（`EntitySectionStorageMixin` + `EntitySectionStorageAccessor`，`ai.fastEntityLookup`）：原版 `forEachAccessibleNonEmptySection` 对 AABB 覆盖的每个 x 列构造 `LongAVLTreeSet.subSet(...).iterator()` 并扫描该列所有区块段再做 y/z 过滤；实体碰撞/挤压每 tick 调用上千次。小范围查询直接按坐标多层循环查 `sections` 哈希表，只访问 AABB 范围内的区块段，遍历顺序与原版完全一致（x 有符号升序；同一 x 内按 sectionKey 升序，即 z、y 位模式升序）。大范围查询（例如模组用整个维度 ±3e7 的包围盒扫描实体）改为遍历已加载区块段并按 sectionKey 排序后访问，复杂度与已加载段数相关（避免坐标立方循环卡死与原版逐列 `subSet` 的百毫秒级尖峰；见 5.14 节）。
+  - 桶 / oversized 列表直接存 `EntityBroadphaseState`（带 `entity` 反向引用），查询时不再对每个候选做接口转换、取状态与 null 检查；
+  - 小范围查询（实体碰撞/挤压/小范围 AABB，覆盖子格数 ≤32）只扫描相关子格：用状态上的查询时间戳去重（跨多子格实体只收集一次），按 `order` 用混合排序（n ≤ 17 插入排序，更大用三数取中快排）还原 `allInstances` / `byClass` 的原始顺序，再按原顺序调用 consumer（提前 `shouldAbort` 语义不变）；
+  - 大范围查询（如 32×32 的 `NearestLivingEntitySensor`）或空段/实体很少的段（先判 `indexedCount <= 8`，避免读 volatile 开关与 `storage.size()`）直接回退原始列表顺序遍历，避免去重与排序开销；
+  - 每个区块段维护 `indexedCount`，与 `storage.size()` 不一致时（例如存在非 `Entity` 的 `EntityAccess` 或直接构造的 `EntitySection`）自动回退原始列表遍历，保证不会漏查；诊断属性 `-Dfasterai.bpVerify=true` 会在每次宽相查询时与原始列表结果逐一比对并记录不一致次数（第 8 轮 1000 僵尸压测 160 万+ 次查询 0 不一致，历史压测 280 万次 0 不一致）。
+- **`EntitySectionStorage` 直接坐标查表 + 大范围查询优化**（`EntitySectionStorageMixin` + `EntitySectionStorageAccessor`，`ai.fastEntityLookup`）：原版 `forEachAccessibleNonEmptySection` 对 AABB 覆盖的每个 x 列构造 `LongAVLTreeSet.subSet(...).iterator()` 并扫描该列所有区块段再做 y/z 过滤；实体碰撞/挤压每 tick 调用上千次。小范围查询直接按坐标多层循环查 `sections` 哈希表，只访问 AABB 范围内的区块段；只覆盖单个区块段的 AABB 直接一次 `sections.get(SectionPos.asLong(x,y,z))`，`sections` 为空时直接返回。遍历顺序与原版完全一致（x 有符号升序；同一 x 内按 sectionKey 升序，即 z、y 位模式升序）。大范围查询（例如模组用整个维度 ±3e7 的包围盒扫描实体）改为遍历已加载区块段并按 sectionKey 排序后访问，复杂度与已加载段数相关（避免坐标立方循环卡死与原版逐列 `subSet` 的百毫秒级尖峰；见 5.14 节）。
 - **`SynchedEntityData` 无锁读取**（`SynchedEntityDataMixin`，`ai.fastEntityDataAccess`）：原版 `get(accessor)` → `getItem(accessor)` 每次都会 `ReentrantReadWriteLock.readLock().lock()/unlock()`，实际只是对 `itemsById`（`Int2ObjectOpenHashMap`）做一次 int 索引查找。spark 在旧 Brain 场景里显示 lock/unlock 合计占服务器线程约 11%。服务端实体数据只在主线程读写，这里与 Lithium 的 `data_tracker.no_locks` 思路一致跳过热路径读锁，其它 `packDirty/assignValues` 等仍保持原锁；关闭后原版加锁路径照常执行。
 - **`BlockCollisions` 快速遍历**（`BlockCollisionsMixin` + `Cursor3DAccessor`，`ai.fastBlockCollisions`）：实体移动碰撞每 tick 对每只生物遍历移动 AABB 外扩 1 格的三维区域。快速路径在保持原版遍历顺序（x 最快、y 次之、z 最慢，与 `Cursor3D` 的 index 公式一致）与判定优先级的前提下：
   - 用显式增量坐标循环替代 `Cursor3D.advance()` 的取模/除法运算，类型判定（inside/face/edge/corner）直接比较坐标是否在边界上；区域耗尽时用 `Cursor3DAccessor` 把原版游标 index 置为 end，再交给原版 `computeNext` 返回 `endOfData()`；
@@ -510,6 +511,17 @@
 - **Spark（ON，25 s，提交 1901 条）**：`LevelChunk.getFluidState` 9.65% → **0.36%**；`PathNavigationRegion.getFluidState` 3.41%、`FluidState.is` 2.47%、`FlyNodeEvaluator/WalkNodeEvaluator.checkNeighbourBlocks` 退出主线程前列；空闲 `Unsafe.park` 68.08%；当前活跃自热点 `ServerChunkCache.tickChunks` 2.66%、`Level.getChunk` 0.94%、`LivingEntity.isAlive` 0.92%、`BlockCollisions` 0.64%、`PathSnapshot.capture` 0.50%。
 - **产物**：最终 jar 158299 字节（sha256 `6ec158be...22660`）已同步到整合包 `mods/`；profile `_test/hy_profiles/{hy_ON,hy_ON_beforeFly,hy_OFF_vanilla}.sparkprofile`；记录见 `_test/huizai_sect_result.md` 第 7 节。
 
+### 5.16 第 8 轮小优化：Goal 标志位缓存与宽相查询/排序
+
+- **变更**：
+  - `GoalMixin` + `GoalFlagsDuck`：在 Goal 上缓存由 `getFlags()` 计算的 4 位标志掩码，`setFlags` 时标脏；`GoalSelectorMixin` 的 cleanup/update 不再调用 `WrappedGoal.getFlags()` + 4 次 `EnumSet.contains`。hy 场景 profile 中该项自耗时 105 ms（0.42% wall）。
+  - 宽相索引：桶/oversized 直接存带 `entity` 反向引用的 `EntityBroadphaseState`；`order` 还原由插入排序改为混合排序（n ≤ 17 插入，更大三数取中快排）；`tryQueryIndexed` 先判 `indexedCount <= 8`；`forEachAccessibleFast` 增加空表返回与单 section AABB 直接查表。
+  - 曾尝试 `AttributeMap.getInstance` 快路径，因同场 toggle A/B 无法证明收益且增加 Mixin 回调开销，已回退。
+- **正确性**：`prod-test` 生产服（1000 僵尸 + 50 抗性 V 村民，48×48 围场）加 `-Dfasterai.bpVerify=true` 运行 30 s：宽相逐查询对比原版列表结果，日志累计 **1,600,000+ checks, mismatches=0**；异步寻路 `submitted=23660, path=23206, workerErrors=0`，存活数量稳定。脚本 `_test/round8_verify.py`。
+- **Spark（20 s，1000 僵尸 + 50 村民，16 线程全开，`submitted=15864, path=15627, workerErrors=0`）**：`WrappedGoal.getFlags` 退出热点榜；GoalSelector tick 5.94% wall / 9.4% active，耗时全部落在 Goal 本体 `canContinueToUse` / `canUse` / `tick` / `requiresUpdateEveryTick`；服务器线程空闲 36.77%（活跃约 12.6 s），活跃自热点为 `Level.getChunk` 5.39%、`ChunkMap.tick` 4.96%、`BlockCollisions.computeNext` 4.68%、`EntitySection.fasterai$tryQueryIndexed` 3.98%。
+- **噪声说明**：本轮 1000 僵尸服务器实测 MSPT 受宿主争用影响在 11~25 ms 间波动，未能给出可靠的端到端配对差值；以 `bpVerify`、异步统计、实体存活与 spark 热点变化作为验证依据。模组包圣地场景最终实测仍以 5.15 节为准（ON 4.30 ms vs OFF 11.75 ms）。
+- **产物**：`_test/round8_result.md`、`_test/round8_arena_ON.sparkprofile`、`_test/round8_arena_ON_analysis.txt`、`_test/round8_spark.py`、`_test/round8_verify.py`；最终 jar 160711 字节（sha256 `a5901293...fe16d`）已同步到整合包 `mods/`。
+
 ---
 
 ## 六、兼容性与限制
@@ -536,7 +548,7 @@
 ```
 
 - 开发运行与生产 jar 两条 Mixin 加载路径都已配置：`mixin { config "fasterai.mixins.json" }` + jar MANIFEST `MixinConfigs: fasterai.mixins.json`；refmap 由 `org.spongepowered:mixin:0.8.5:processor` 生成。
-- 测试脚本：`_test/rcon.py`（Python RCON 批量客户端）、`_test/ab_perf.py` / `_test/ab_pairs.py`（早期 A/B 压测）、`_test/arena_layout.py` + `_test/stress_48x48.py`（48×48 围场 1000 僵尸 + 50 抗性 V 村民、16 线程压测，见 5.4 节）、`_test/toggles_ab.py`（单项开关 A/B）、`_test/map_spark.py`（spark SRG→Mojmap 映射，见 5.6 节与 `_test/spark_brain_result.md`）、`_test/setup_prod_v110.py` + `_test/paired_v110.py`（重建独立生产服并运行 v1.1.0 完整 OFF/ON 配对，见 5.13 节）、`_test/setup_hy_server.py` + `_test/hy_build_base.py` + `_test/hy_paired_trials.py` + `_test/hy_live_toggle.py` + `_test/hy_spark_profile.py`（模组包圣地宗门实战场景，见 5.14 节与 `_test/huizai_sect_result.md`）、`_test/rcon.cjs`（Node RCON 客户端）。测试服务器配置位于 `run/server.properties`（RCON 端口 25576、密码 `fasterai`、仅一层基岩超平坦、禁用结构）。
+- 测试脚本：`_test/rcon.py`（Python RCON 批量客户端）、`_test/ab_perf.py` / `_test/ab_pairs.py`（早期 A/B 压测）、`_test/arena_layout.py` + `_test/stress_48x48.py`（48×48 围场 1000 僵尸 + 50 抗性 V 村民、16 线程压测，见 5.4 节）、`_test/toggles_ab.py`（单项开关 A/B）、`_test/map_spark.py`（spark SRG→Mojmap 映射，见 5.6 节与 `_test/spark_brain_result.md`）、`_test/setup_prod_v110.py` + `_test/paired_v110.py`（重建独立生产服并运行 v1.1.0 完整 OFF/ON 配对，见 5.13 节）、`_test/setup_hy_server.py` + `_test/hy_build_base.py` + `_test/hy_paired_trials.py` + `_test/hy_live_toggle.py` + `_test/hy_spark_profile.py`（模组包圣地宗门实战场景，见 5.14 节与 `_test/huizai_sect_result.md`）、`_test/round8_verify.py` + `_test/round8_spark.py`（第 8 轮宽相校验与 1000 僵尸围场 spark，见 5.16 节）、`_test/rcon.cjs`（Node RCON 客户端）。测试服务器配置位于 `run/server.properties`（RCON 端口 25576、密码 `fasterai`、仅一层基岩超平坦、禁用结构）。
 
 ---
 
@@ -560,9 +572,11 @@ src/main/java/com/lisheng/fasterentity/
 │   └── AsyncPathManager.java     主线程调度：镜像/挂起/快照/提交/自动应用/校验
 ├── bridge/
 │   ├── PathNavigationDuck.java   导航器状态访问接口（由 Mixin 实现）
+│   ├── GoalFlagsDuck.java        Goal 标志位掩码缓存接口（GoalMixin 实现）
 │   └── BrainDuck.java            Brain 是否有行为表
 ├── mixin/
 │   ├── PathNavigationMixin.java  异步寻路接入点
+│   ├── GoalMixin.java            Goal 标志位掩码缓存（setFlags 标脏）
 │   ├── GoalSelectorMixin.java    GoalSelector 调度优化
 │   ├── BrainMixin.java           Brain 行为表扁平缓存 + 过期记忆追踪
 │   ├── NearestLivingEntitySensorMixin.java / NearestVisibleLivingEntitiesMixin.java

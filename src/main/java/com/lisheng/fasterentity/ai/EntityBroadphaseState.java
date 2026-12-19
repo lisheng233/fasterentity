@@ -1,5 +1,6 @@
 package com.lisheng.fasterentity.ai;
 
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.EntitySection;
 
 /**
@@ -7,6 +8,9 @@ import net.minecraft.world.level.entity.EntitySection;
  * 仅在服务端/客户端主线程维护，查询时仅在主线程读取（客户端渲染线程不直接访问 EntitySection 查询）。
  */
 public final class EntityBroadphaseState {
+
+    /** 反向引用：桶/oversized 列表直接存 state，查询时免去接口转换与 entity 取回。 */
+    public Entity entity;
 
     /** 当前所属 EntitySection（尚未进入任何 section 时为 null）。 */
     public EntitySection<?> section;
