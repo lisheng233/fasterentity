@@ -596,6 +596,19 @@
   - 优化后主要自热点：`BlockCollisions.computeNext` 425 ms（2.13% wall）、`tryQueryIndexed` 265 ms（1.33%）、`AsyncPathManager.onNavigationTickOrQuery` 195 ms（0.98%）、`BlockGetter.lambda$clip$2` 190 ms（0.95%）。
 - **产物**：`_test/round13_result.md`、`_test/round13_arena_ON.sparkprofile`、`_test/round13_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`、`_test/round8_verify.py`。最终 jar 164788 字节（sha256 `38e6f233...4ffdc3`）已同步到整合包 `mods/`。
 
+### 5.22 第 14 轮：PathNavigation isDone/tick 的异步挂起快速判空
+
+- **统计定位**（第 13 轮 profile）：`AsyncPathManager.onNavigationTickOrQuery` 自耗时 195 ms（0.98% wall），97.4% 来自 `PathNavigationMixin.beforeIsDone`（`isDone()` 被 AI/目标逻辑高频调用），2.6% 来自 `beforeTick`；绝大多数调用时该导航器没有挂起异步请求，却每次都要经过 Mixin 回调、`onNavigationTickOrQuery` 方法调用、`PathNavigationDuck` 接口转换与 `getPending()` 虚调用。
+- **变更**（`PathNavigationMixin`）：
+  - 把 `autoApplyNext` / `brainAsyncNext` 两个 boolean 合并为单字段 `fasterai$navFlags`（bit0 / bit1）；`isDone()` / `tick()` 的 HEAD 注入直接 `navFlags = 0`，并在 `fasterai$pending == null` 时直接返回，不再进入 `AsyncPathManager.onNavigationTickOrQuery`；`getPath()` / `stop()` / `moveTo(Path,double)` 同样先 `pending != null` 快速判空；`createPath` 入口一次读取并清零 `navFlags`。
+  - 语义保持不变：挂起请求存在时仍走原 `AsyncPathManager` 逻辑（取消、完成自动应用、探测请求保留等）；`moveTo`/`recomputePath` 标记、`MoveToTargetSink` 的 brainAsync 标记、`stop` 清理都按位操作。
+- **实测**（20 s spark，1000 僵尸 + 50 村民，16 线程全开；本轮宿主负载偏高，perf 17~26 ms/tick）：
+  - 优化前（`round13_arena_ON.sparkprofile`）：`onNavigationTickOrQuery` 自耗时 **195 ms**（0.98% wall）。
+  - 优化后（`round14_arena_ON.sparkprofile`）：`onNavigationTickOrQuery` 采样仅 **~15 ms**（0.08% wall，约 **−92%**），退出热点榜；`submitted=16893, path=16551, workerErrors=0`。
+  - 自动应用回归检查（1000 僵尸 + 50 村民 12 s）：`submitted=10810, path=10502, autoApplied=8218, consumedExact=444, consumedStale=1376, superseded=476, cancelled=44, workerErrors=0`，存活 1000/50 稳定。
+  - 说明：第一次构建尝试省略 Mixin 回调参数被运行时拒绝（Mixin 0.8.5 要求保留 `CallbackInfo/CallbackInfoReturnable`），已恢复签名；最终实现仍保留回调对象，但绝大多数调用不再进入 `AsyncPathManager` 与接口调用。
+- **产物**：`_test/round14_result.md`、`_test/round14_arena_ON.sparkprofile`、`_test/round14_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 164901 字节（sha256 `aae77564...a772db`）已同步到整合包 `mods/`。
+
 ---
 
 ## 六、兼容性与限制

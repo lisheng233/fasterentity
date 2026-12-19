@@ -583,6 +583,19 @@ Built the scenario on a standalone Forge 1.20.1-47.4.23 server from the `The Imm
   - Remaining top self hotspots after: `BlockCollisions.computeNext` 425 ms (2.13% wall), `tryQueryIndexed` 265 ms (1.33%), `AsyncPathManager.onNavigationTickOrQuery` 195 ms (0.98%), `BlockGetter.lambda$clip$2` 190 ms (0.95%).
 - **Artifacts**: `_test/round13_result.md`, `_test/round13_arena_ON.sparkprofile`, `_test/round13_arena_ON_analysis.txt`; scripts `_test/round8_spark.py`, `_test/round8_verify.py`; final jar 164788 bytes (sha256 `38e6f233...4ffdc3`) synced to the modpack `mods/` folder.
 
+### 5.22 Round 14: fast pending-null check for PathNavigation isDone/tick
+
+- **Profiling finding** (round 13 profile): `AsyncPathManager.onNavigationTickOrQuery` self time was 195 ms (0.98% wall), 97.4% from `PathNavigationMixin.beforeIsDone` (`isDone()` is called very frequently by AI/target logic) and 2.6% from `beforeTick`; almost all calls had no pending async request, yet each one went through the Mixin callback, the `onNavigationTickOrQuery` call, a `PathNavigationDuck` cast and the `getPending()` interface call.
+- **Changes** (`PathNavigationMixin`):
+  - Merged `autoApplyNext` / `brainAsyncNext` into one int field `fasterai$navFlags` (bit0 / bit1); the `isDone()` / `tick()` HEAD hooks now simply clear `navFlags = 0` and return immediately when `fasterai$pending == null`, bypassing `AsyncPathManager.onNavigationTickOrQuery`; `getPath()` / `stop()` / `moveTo(Path,double)` also check `pending != null` first; `createPath` reads and clears `navFlags` once.
+  - Semantics are unchanged: when a pending request exists the original `AsyncPathManager` logic runs (cancel, completed auto-apply, probe retention, etc.); `moveTo`/`recomputePath` markers, `MoveToTargetSink` brainAsync markers and `stop` cleanup use the same bits.
+- **Measured** (20 s spark, 1000 zombies + 50 villagers, 16 threads all on; host load was high this round, perf 17–26 ms/tick):
+  - Before (`round13_arena_ON.sparkprofile`): `onNavigationTickOrQuery` self time **195 ms** (0.98% wall).
+  - After (`round14_arena_ON.sparkprofile`): only **~15 ms** sampled (0.08% wall, about **−92%**) and it left the hotspot list; `submitted=16893, path=16551, workerErrors=0`.
+  - Auto-apply regression check (1000 zombies + 50 villagers, 12 s): `submitted=10810, path=10502, autoApplied=8218, consumedExact=444, consumedStale=1376, superseded=476, cancelled=44, workerErrors=0`, 1000/50 alive.
+  - Note: the first build attempted to omit Mixin callback parameters and was rejected at runtime (Mixin 0.8.5 requires `CallbackInfo/CallbackInfoReturnable`), so the signatures were restored; the final version keeps callback parameters but most calls no longer enter `AsyncPathManager` or interface calls.
+- **Artifacts**: `_test/round14_result.md`, `_test/round14_arena_ON.sparkprofile`, `_test/round14_arena_ON_analysis.txt`; script `_test/round8_spark.py`; final jar 164901 bytes (sha256 `aae77564...a772db`) synced to the modpack `mods/` folder.
+
 ---
 
 ## 6. Compatibility & Limitations
