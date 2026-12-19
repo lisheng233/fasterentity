@@ -56,10 +56,15 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
 
     // ---- 宽相索引状态 ----
     @Unique private long fasterai$sectionKey = Long.MIN_VALUE;
+    @Unique private int fasterai$baseX;
+    @Unique private int fasterai$baseY;
+    @Unique private int fasterai$baseZ;
     @Unique private Object[] fasterai$buckets;
+    @Unique private boolean fasterai$bucketsBuilt;
     @Unique private List<Object> fasterai$oversized;
     @Unique private long fasterai$nextOrder;
     @Unique private int fasterai$indexedCount;
+    @Unique private BroadphaseScratch fasterai$scratch;
 
     @Unique
     private static Class<?> fasterai$classTestClass() {
@@ -78,25 +83,27 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
     @Override
     public void fasterai$setSectionKey(long sectionKey) {
         this.fasterai$sectionKey = sectionKey;
+        this.fasterai$baseX = (SectionPos.x(sectionKey) << EntityBroadphase.SECTION_CELLS_SHIFT) - EntityBroadphase.PAD;
+        this.fasterai$baseY = (SectionPos.y(sectionKey) << EntityBroadphase.SECTION_CELLS_SHIFT) - EntityBroadphase.PAD;
+        this.fasterai$baseZ = (SectionPos.z(sectionKey) << EntityBroadphase.SECTION_CELLS_SHIFT) - EntityBroadphase.PAD;
     }
 
     /** 计算碰撞箱覆盖的局部子格范围并打包；超出 padding 范围返回 -1（oversized）。 */
     @Unique
-    private static int fasterai$computeCells(AABB bb, long sectionKey) {
-        int baseX = (SectionPos.x(sectionKey) << 2) - EntityBroadphase.PAD;
-        int baseY = (SectionPos.y(sectionKey) << 2) - EntityBroadphase.PAD;
-        int baseZ = (SectionPos.z(sectionKey) << 2) - EntityBroadphase.PAD;
-        int lx0 = (Mth.floor(bb.minX) >> 2) - baseX;
-        int lx1 = (Mth.floor(bb.maxX) >> 2) - baseX;
-        int ly0 = (Mth.floor(bb.minY) >> 2) - baseY;
-        int ly1 = (Mth.floor(bb.maxY) >> 2) - baseY;
-        int lz0 = (Mth.floor(bb.minZ) >> 2) - baseZ;
-        int lz1 = (Mth.floor(bb.maxZ) >> 2) - baseZ;
+    private int fasterai$computeCells(AABB bb) {
+        int lx0 = (Mth.floor(bb.minX) >> EntityBroadphase.CELL_SHIFT) - this.fasterai$baseX;
+        int lx1 = (Mth.floor(bb.maxX) >> EntityBroadphase.CELL_SHIFT) - this.fasterai$baseX;
+        int ly0 = (Mth.floor(bb.minY) >> EntityBroadphase.CELL_SHIFT) - this.fasterai$baseY;
+        int ly1 = (Mth.floor(bb.maxY) >> EntityBroadphase.CELL_SHIFT) - this.fasterai$baseY;
+        int lz0 = (Mth.floor(bb.minZ) >> EntityBroadphase.CELL_SHIFT) - this.fasterai$baseZ;
+        int lz1 = (Mth.floor(bb.maxZ) >> EntityBroadphase.CELL_SHIFT) - this.fasterai$baseZ;
         if (lx0 < 0 || ly0 < 0 || lz0 < 0
             || lx1 >= EntityBroadphase.GRID || ly1 >= EntityBroadphase.GRID || lz1 >= EntityBroadphase.GRID) {
             return -1;
         }
-        return lx0 | (lx1 << 3) | (ly0 << 6) | (ly1 << 9) | (lz0 << 12) | (lz1 << 15);
+        return lx0 | (lx1 << EntityBroadphase.CELL_BITS)
+            | (ly0 << (EntityBroadphase.CELL_BITS * 2)) | (ly1 << (EntityBroadphase.CELL_BITS * 3))
+            | (lz0 << (EntityBroadphase.CELL_BITS * 4)) | (lz1 << (EntityBroadphase.CELL_BITS * 5));
     }
 
     @SuppressWarnings("unchecked")
@@ -114,12 +121,14 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
             buckets = new Object[EntityBroadphase.BUCKET_COUNT];
             this.fasterai$buckets = buckets;
         }
-        int lx0 = cells & 7;
-        int lx1 = (cells >>> 3) & 7;
-        int ly0 = (cells >>> 6) & 7;
-        int ly1 = (cells >>> 9) & 7;
-        int lz0 = (cells >>> 12) & 7;
-        int lz1 = (cells >>> 15) & 7;
+        int bits = EntityBroadphase.CELL_BITS;
+        int mask = EntityBroadphase.CELL_MASK;
+        int lx0 = cells & mask;
+        int lx1 = (cells >>> bits) & mask;
+        int ly0 = (cells >>> (bits * 2)) & mask;
+        int ly1 = (cells >>> (bits * 3)) & mask;
+        int lz0 = (cells >>> (bits * 4)) & mask;
+        int lz1 = (cells >>> (bits * 5)) & mask;
         int grid = EntityBroadphase.GRID;
         for (int lx = lx0; lx <= lx1; lx++) {
             for (int ly = ly0; ly <= ly1; ly++) {
@@ -153,12 +162,14 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         if (buckets == null) {
             return;
         }
-        int lx0 = cells & 7;
-        int lx1 = (cells >>> 3) & 7;
-        int ly0 = (cells >>> 6) & 7;
-        int ly1 = (cells >>> 9) & 7;
-        int lz0 = (cells >>> 12) & 7;
-        int lz1 = (cells >>> 15) & 7;
+        int bits = EntityBroadphase.CELL_BITS;
+        int mask = EntityBroadphase.CELL_MASK;
+        int lx0 = cells & mask;
+        int lx1 = (cells >>> bits) & mask;
+        int ly0 = (cells >>> (bits * 2)) & mask;
+        int ly1 = (cells >>> (bits * 3)) & mask;
+        int lz0 = (cells >>> (bits * 4)) & mask;
+        int lz1 = (cells >>> (bits * 5)) & mask;
         int grid = EntityBroadphase.GRID;
         for (int lx = lx0; lx <= lx1; lx++) {
             for (int ly = ly0; ly <= ly1; ly++) {
@@ -194,14 +205,40 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
                 ((EntitySectionIndexDuck) state.section).fasterai$indexRemoveEntity(entity);
             }
         }
-        int cells = fasterai$computeCells(entity.getBoundingBox(), this.fasterai$sectionKey);
+        AABB box = entity.getBoundingBox();
+        int cells = this.fasterai$computeCells(box);
         state.entity = entity;
+        state.box = box;
         state.section = (EntitySection<?>) (Object) this;
         state.order = ++this.fasterai$nextOrder;
         state.cells = cells;
         state.stamp = 0;
-        this.fasterai$insert(state, cells);
         this.fasterai$indexedCount++;
+        if (this.fasterai$bucketsBuilt) {
+            this.fasterai$insert(state, cells);
+        } else if (this.fasterai$indexedCount > 8) {
+            // 稀疏区块段（<=8 实体）从不分配 1000 桶数组；首次超过阈值时一次性构建
+            this.fasterai$buildBuckets();
+        }
+    }
+
+    @SuppressWarnings("rawtypes")
+    @Unique
+    private void fasterai$buildBuckets() {
+        this.fasterai$bucketsBuilt = true;
+        this.fasterai$buckets = new Object[EntityBroadphase.BUCKET_COUNT];
+        this.fasterai$oversized = null;
+        List<Object> all = ((ClassInstanceMultiMapAccessor) this.storage).fasterai$allInstances();
+        for (int i = 0, n = all.size(); i < n; i++) {
+            Object raw = all.get(i);
+            if (!(raw instanceof Entity e)) {
+                continue;
+            }
+            EntityBroadphaseState state = ((EntityIndexDuck) (Object) e).fasterai$bpGetState();
+            if (state != null && state.section == (Object) this) {
+                this.fasterai$insert(state, state.cells);
+            }
+        }
     }
 
     @Override
@@ -211,8 +248,11 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         if (state == null || state.section != (Object) this) {
             return;
         }
-        this.fasterai$removeFromBuckets(state, state.cells);
+        if (this.fasterai$bucketsBuilt) {
+            this.fasterai$removeFromBuckets(state, state.cells);
+        }
         state.entity = null;
+        state.box = null;
         state.section = null;
         state.order = 0;
         state.cells = -2;
@@ -231,13 +271,19 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         if (state == null || state.section != (Object) this) {
             return;
         }
-        int cells = fasterai$computeCells(entity.getBoundingBox(), this.fasterai$sectionKey);
+        AABB box = entity.getBoundingBox();
+        state.box = box;
+        int cells = this.fasterai$computeCells(box);
         if (cells == state.cells) {
             return;
         }
-        this.fasterai$removeFromBuckets(state, state.cells);
-        state.cells = cells;
-        this.fasterai$insert(state, cells);
+        if (this.fasterai$bucketsBuilt) {
+            this.fasterai$removeFromBuckets(state, state.cells);
+            state.cells = cells;
+            this.fasterai$insert(state, cells);
+        } else {
+            state.cells = cells;
+        }
     }
 
     @Inject(method = "add(Lnet/minecraft/world/level/entity/EntityAccess;)V", at = @At("TAIL"))
@@ -278,28 +324,30 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         // 先做最便宜的计数判断：多数区块段实体很少（<=8），直接跳过多相索引路径，
         // 不再读取 volatile 开关或调用 storage.size() 虚方法。
         int indexedCount = this.fasterai$indexedCount;
-        if (indexedCount <= 8 || !FeatureFlags.fastEntityBroadphase
+        if (indexedCount <= 8 || !FeatureFlags.fastEntityBroadphase || !this.fasterai$bucketsBuilt
             || this.fasterai$sectionKey == Long.MIN_VALUE || indexedCount != this.storage.size()) {
             return false;
         }
-        long key = this.fasterai$sectionKey;
-        int baseX = (SectionPos.x(key) << 2) - EntityBroadphase.PAD;
-        int baseY = (SectionPos.y(key) << 2) - EntityBroadphase.PAD;
-        int baseZ = (SectionPos.z(key) << 2) - EntityBroadphase.PAD;
-        int lx0 = Math.max(0, (Mth.floor(box.minX) >> 2) - baseX);
-        int lx1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxX) >> 2) - baseX);
-        int ly0 = Math.max(0, (Mth.floor(box.minY) >> 2) - baseY);
-        int ly1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxY) >> 2) - baseY);
-        int lz0 = Math.max(0, (Mth.floor(box.minZ) >> 2) - baseZ);
-        int lz1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxZ) >> 2) - baseZ);
+        int baseX = this.fasterai$baseX;
+        int baseY = this.fasterai$baseY;
+        int baseZ = this.fasterai$baseZ;
+        int lx0 = Math.max(0, (Mth.floor(box.minX) >> EntityBroadphase.CELL_SHIFT) - baseX);
+        int lx1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxX) >> EntityBroadphase.CELL_SHIFT) - baseX);
+        int ly0 = Math.max(0, (Mth.floor(box.minY) >> EntityBroadphase.CELL_SHIFT) - baseY);
+        int ly1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxY) >> EntityBroadphase.CELL_SHIFT) - baseY);
+        int lz0 = Math.max(0, (Mth.floor(box.minZ) >> EntityBroadphase.CELL_SHIFT) - baseZ);
+        int lz1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxZ) >> EntityBroadphase.CELL_SHIFT) - baseZ);
         boolean scanBuckets = lx0 <= lx1 && ly0 <= ly1 && lz0 <= lz1;
         int scanned = scanBuckets ? (lx1 - lx0 + 1) * (ly1 - ly0 + 1) * (lz1 - lz0 + 1) : 0;
         if (scanned > EntityBroadphase.QUERY_CELL_LIMIT) {
             // 大范围查询（传感器等）：原列表顺序遍历更省去去重/排序开销
             return false;
         }
-        BroadphaseScratch scratch = EntityBroadphase.scratch();
-        if (scratch.inUse) {
+        BroadphaseScratch scratch = this.fasterai$scratch;
+        if (scratch == null) {
+            scratch = new BroadphaseScratch();
+            this.fasterai$scratch = scratch;
+        } else if (scratch.inUse) {
             scratch = new BroadphaseScratch();
         }
         scratch.inUse = true;
@@ -324,10 +372,10 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
                                         continue;
                                     }
                                     state.stamp = stamp;
-                                    Entity e = state.entity;
-                                    if (!e.getBoundingBox().intersects(box)) {
+                                    if (!state.box.intersects(box)) {
                                         continue;
                                     }
+                                    Entity e = state.entity;
                                     Object cast = this.fasterai$filterCandidate(e, typeTest, baseClass, classTest);
                                     if (cast == null) {
                                         continue;
@@ -352,10 +400,10 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
                         continue;
                     }
                     state.stamp = stamp;
-                    Entity e = state.entity;
-                    if (!e.getBoundingBox().intersects(box)) {
+                    if (!state.box.intersects(box)) {
                         continue;
                     }
+                    Entity e = state.entity;
                     Object cast = this.fasterai$filterCandidate(e, typeTest, baseClass, classTest);
                     if (cast == null) {
                         continue;

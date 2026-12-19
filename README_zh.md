@@ -22,7 +22,7 @@
 | **快速 A* 评估器** | `SnapshotWalkEvaluator` 用可复用 `boolean[]` 消除每次 `getBlockPathType` 的 `EnumSet` 分配与 lambda 缓存查询；`FastPathFinder` 对齐原版搜索规则并改为 O(n) 路径重建 | 随异步寻路 |
 | **GoalSelector 调度** | 缓存数组替代 `LinkedHashSet` 迭代器；4 格锁数组 + 位掩码替代 `EnumMap/EnumSet` 查找；语义对齐原版 | 开 |
 | **Brain 行为与传感器优化** | 行为表扁平缓存与零分配遍历；过期记忆追踪（只 tick 带 TTL 记忆）；最近活体传感器预计算距离 + 稳定归并排序；POI 查询按区块缓存非空段位掩码；支持 `MoveToTargetSink` 异步寻路 | 开 |
-| **实体查询与实体数据** | `EntitySection` 区块段内 4 格宽相网格索引 + 原始实体列表直读；`EntitySectionStorage` 按坐标直接查表；`SynchedEntityData` 无锁读取；`BlockCollisions` 快速遍历；无追踪玩家跳过 `ServerEntity.sendChanges` | 开 |
+| **实体查询与实体数据** | `EntitySection` 区块段内 2 格宽相网格索引（延迟分桶）+ 原始实体列表直读；`EntitySectionStorage` 按坐标直接查表；`SynchedEntityData` 无锁读取；`BlockCollisions` 快速遍历；无追踪玩家跳过 `ServerEntity.sendChanges` | 开 |
 | **视线结果跨 tick 复用** | 可选：每 N tick 才清空 `Sensing` 的 seen/unseen 缓存 | 关（默认 1，保持原版） |
 
 所有功能都可在 `config/fasterai-common.toml` 中单独开关；关闭后对应路径走回原版实现。
@@ -106,13 +106,13 @@
 ### 2.4 实体查询、碰撞与实体同步优化
 
 - **`EntitySection` 原始列表直读**（`EntitySectionMixin` + `ClassInstanceMultiMapAccessor`，`ai.fastEntityLookup`）：原版 `EntitySection#getEntities`（AABB 重载与 `EntityTypeTest` 重载）通过 `ClassInstanceMultiMap.iterator()` 的 Guava `Iterators.unmodifiableIterator` 包装或 `Collections.unmodifiableCollection` 包装遍历。spark 在 1000 村民 / 1000 村民+50 僵尸场景中显示这些包装迭代器的 `hasNext/next` 占服务器线程自耗时约 8%~11%。现在直接按相同顺序遍历内部 `allInstances` / `byClass` 原始列表，判定条件（AABB 相交、`EntityTypeTest.tryCast`、`consumer.accept().shouldAbort()`）与原版完全一致。对于 `EntityTypeTest.forClass(...)` 返回的匿名测试，`tryCast` 只做 `baseClass.isInstance`，而按类缓存的列表已保证全部是 `baseClass` 实例，因此直接跳过逐实体 `tryCast`（自定义 `EntityTypeTest` 如 `EntityType` 仍逐个转换）。
-- **区块段内 4 格宽相索引**（`EntitySectionMixin` + `EntityMixin` + `ai.EntityBroadphase*`，`ai.fastEntityBroadphase`，toggle `broadphase`）：
-  - 每个 16³ 区块段内部划分为 4×4×4 个 4 格见方的子格，四周各加 1 格 padding 以覆盖普通实体碰撞箱跨出属主区块段边界的情况，共 6×6×6 = 216 个桶（`Object[216]` 懒分配，仅非空子格创建小 `ArrayList`）；
-  - 实体加入/移出区块段时挂在 `EntitySection.add/remove`，同段移动/尺寸变化通过 `Entity.setBoundingBox` 的 TAIL 通知更新（打包的 6×3 位局部子格范围不变时直接返回，零桶操作）；碰撞箱超出 padding 的超大实体（如末影龙）进入独立的 `oversized` 列表每次查询按顺序检查；
-  - 桶 / oversized 列表直接存 `EntityBroadphaseState`（带 `entity` 反向引用），查询时不再对每个候选做接口转换、取状态与 null 检查；
-  - 小范围查询（实体碰撞/挤压/小范围 AABB，覆盖子格数 ≤32）只扫描相关子格：用状态上的查询时间戳去重（跨多子格实体只收集一次），按 `order` 用混合排序（n ≤ 17 插入排序，更大用三数取中快排）还原 `allInstances` / `byClass` 的原始顺序，再按原顺序调用 consumer（提前 `shouldAbort` 语义不变）；
+- **区块段内 2 格宽相索引**（`EntitySectionMixin` + `EntityMixin` + `ai.EntityBroadphase*`，`ai.fastEntityBroadphase`，toggle `broadphase`）：
+  - 每个 16³ 区块段内部划分为 8×8×8 个 2 格见方的子格，四周各加 1 格 padding 以覆盖普通实体碰撞箱跨出属主区块段边界的情况，共 10×10×10 = 1000 个桶（6×4 bit 打包局部子格范围）；桶数组只在区块段实体数首次超过 8（索引真正启用）时才分配，稀疏区块段不额外占内存，仅非空子格创建小 `ArrayList`；
+  - 实体加入/移出区块段时挂在 `EntitySection.add/remove`，同段移动/尺寸变化通过 `Entity.setBoundingBox` 的 TAIL 通知更新（打包的局部子格范围不变时直接返回，零桶操作）；碰撞箱超出 padding 的超大实体（如末影龙）进入独立的 `oversized` 列表每次查询按顺序检查；
+  - 区块段缓存 3 个 padding 基准坐标与按 2 格对齐的局部 cell 索引；桶 / oversized 列表直接存 `EntityBroadphaseState`（带 `entity` 反向引用与当前 `box` 引用），查询时不再对每个候选做接口转换、取状态与 null 检查，候选 AABB 过滤直接读 `state.box`；
+  - 小范围查询（实体碰撞/挤压/小范围 AABB，覆盖子格数 ≤32）只扫描相关子格：用状态上的查询时间戳去重（跨多子格实体只收集一次），按 `order` 用混合排序（n ≤ 17 插入排序，更大用三数取中快排）还原 `allInstances` / `byClass` 的原始顺序，再按原顺序调用 consumer（提前 `shouldAbort` 语义不变）；暂存 `BroadphaseScratch` 按区块段复用，省去每查询 ThreadLocal 查找；
   - 大范围查询（如 32×32 的 `NearestLivingEntitySensor`）或空段/实体很少的段（先判 `indexedCount <= 8`，避免读 volatile 开关与 `storage.size()`）直接回退原始列表顺序遍历，避免去重与排序开销；
-  - 每个区块段维护 `indexedCount`，与 `storage.size()` 不一致时（例如存在非 `Entity` 的 `EntityAccess` 或直接构造的 `EntitySection`）自动回退原始列表遍历，保证不会漏查；诊断属性 `-Dfasterai.bpVerify=true` 会在每次宽相查询时与原始列表结果逐一比对并记录不一致次数（第 8 轮 1000 僵尸压测 160 万+ 次查询 0 不一致，历史压测 280 万次 0 不一致）。
+  - 每个区块段维护 `indexedCount`，与 `storage.size()` 不一致时（例如存在非 `Entity` 的 `EntityAccess` 或直接构造的 `EntitySection`）自动回退原始列表遍历，保证不会漏查；诊断属性 `-Dfasterai.bpVerify=true` 会在每次宽相查询时与原始列表结果逐一比对并记录不一致次数（第 10 轮 1000 僵尸压测 180 万+ 次查询 0 不一致；第 8 轮 160 万+ 次、历史 280 万次均 0 不一致）。
 - **`EntitySectionStorage` 直接坐标查表 + 大范围查询优化**（`EntitySectionStorageMixin` + `EntitySectionStorageAccessor`，`ai.fastEntityLookup`）：原版 `forEachAccessibleNonEmptySection` 对 AABB 覆盖的每个 x 列构造 `LongAVLTreeSet.subSet(...).iterator()` 并扫描该列所有区块段再做 y/z 过滤；实体碰撞/挤压每 tick 调用上千次。小范围查询直接按坐标多层循环查 `sections` 哈希表，只访问 AABB 范围内的区块段；只覆盖单个区块段的 AABB 直接一次 `sections.get(SectionPos.asLong(x,y,z))`，`sections` 为空时直接返回。遍历顺序与原版完全一致（x 有符号升序；同一 x 内按 sectionKey 升序，即 z、y 位模式升序）。大范围查询（例如模组用整个维度 ±3e7 的包围盒扫描实体）改为遍历已加载区块段并按 sectionKey 排序后访问，复杂度与已加载段数相关（避免坐标立方循环卡死与原版逐列 `subSet` 的百毫秒级尖峰；见 5.14 节）。
 - **`SynchedEntityData` 无锁读取**（`SynchedEntityDataMixin`，`ai.fastEntityDataAccess`）：原版 `get(accessor)` → `getItem(accessor)` 每次都会 `ReentrantReadWriteLock.readLock().lock()/unlock()`，实际只是对 `itemsById`（`Int2ObjectOpenHashMap`）做一次 int 索引查找。spark 在旧 Brain 场景里显示 lock/unlock 合计占服务器线程约 11%。服务端实体数据只在主线程读写，这里与 Lithium 的 `data_tracker.no_locks` 思路一致跳过热路径读锁，其它 `packDirty/assignValues` 等仍保持原锁；关闭后原版加锁路径照常执行。
 - **`BlockCollisions` 快速遍历**（`BlockCollisionsMixin` + `Cursor3DAccessor`，`ai.fastBlockCollisions`）：实体移动碰撞每 tick 对每只生物遍历移动 AABB 外扩 1 格的三维区域。快速路径在保持原版遍历顺序（x 最快、y 次之、z 最慢，与 `Cursor3D` 的 index 公式一致）与判定优先级的前提下：
@@ -147,7 +147,7 @@
 | `ai.brainOptimization` | `true` | Brain 行为扁平缓存/过期记忆追踪/最近活体传感器排序/视线缓存容量上限/POI 区块段掩码缓存 |
 | `ai.fastEntityDataAccess` | `true` | `SynchedEntityData.getItem` 跳过读写锁直接读取 |
 | `ai.fastEntityLookup` | `true` | `EntitySection` 原始列表直读 + `EntitySectionStorage` 直接坐标查表 + `forClass` 测试跳过重复 `tryCast` |
-| `ai.fastEntityBroadphase` | `true` | 区块段内 4 格宽相网格索引（小范围 AABB 查询走子格桶；大范围/不一致时回退原始列表） |
+| `ai.fastEntityBroadphase` | `true` | 区块段内 2 格宽相网格索引（小范围 AABB 查询走子格桶；大范围/不一致时回退原始列表） |
 | `ai.fastChunkLookup` | `true` | `ServerChunkCache.getChunk` 主线程 FULL 区块同 tick 缓存（按 gameTime 失效） |
 | `ai.fastEntityBlockCache` | `true` | 实体 `getOnPos` / `getBlockStateOnLegacy` / `getBlockStateOn` 的同 tick 方块状态缓存 |
 | `ai.fastBlockCollisions` | `true` | `BlockCollisions` 显式坐标遍历 + 空区块段跳段 + `LevelChunkSection` 直读 |
@@ -530,6 +530,22 @@
   - 优化后（`round9_arena_ON.sparkprofile`）：`LivingEntity.onClimbable` 自耗时 **225 ms**（1.13% wall / 1.84% active），**−70 ms（−24% wall，active 占比 −0.50 pp）**；`submitted=16000, path=15736, workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
 - **产物**：`_test/round9_result.md`、`_test/round9_arena_ON.sparkprofile`、`_test/round9_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`（支持传入输出路径）。最终 jar 160219 字节（sha256 `1e1828a7...93f2`）已同步到整合包 `mods/`。
 
+### 5.18 第 10 轮：tryQueryIndexed 宽相细化（2 格网格 + 延迟分桶 + 查询微优化）
+
+- **统计定位**（`-Dfasterai.bpStats=true`，1000 僵尸 + 50 村民围场）：4 格网格（216 桶）下每次带索引查询平均扫描 **1.76 格 / 18.11 个候选 / 1.36 个命中**（约 92% 候选被 AABB 拒绝），35% 查询需要排序（平均结果数 2.84）。瓶颈是网格过粗导致候选过多。
+- **变更**：
+  - 网格由 4 格一格（6×6×6=216 桶）细化为 2 格一格（10×10×10=1000 桶），局部子格范围改为 6×4 bit 打包；实体/查询局部 cell 索引缓存到 `EntitySection` 字段（`fasterai$baseX/Y/Z`），不再每次查询重算。
+  - **延迟分桶**：实体数 ≤8 的稀疏区块段不分配 1000 桶数组也不维护桶，首次超过 8 个实体时才一次性构建；已构建的桶在实体减少后保留，避免阈值抖动反复重建。
+  - `EntityBroadphaseState` 增加当前 `box` 引用（随 `setBoundingBox` TAIL 同步），碰撞箱过滤直接 `state.box.intersects(box)`，只对命中候选读取 `entity`。
+  - `BroadphaseScratch` 改为按区块段复用（替代每查询 ThreadLocal 查找）；未命中/复用保持原 `inUse` 重入保护。
+- **统计对比（2 格网格）**：索引查询 157 万+ 次，平均 **2.62 格 / 10.89 个候选（−40%） / 1.48 个命中**，排序调用占比约 35%（平均 2.95）。候选与命中比从 13.3 降到 7.4。
+- **正确性**：`prod-test` 1000 僵尸 + 50 抗性 V 村民 + `-Dfasterai.bpVerify=true` 30 s：**1,800,000+ checks, mismatches=0**；`submitted=23701, path=23365, workerErrors=0`，存活数量稳定。脚本 `_test/round8_verify.py`。
+- **剖析**（20 s spark，1000 僵尸 + 50 村民，16 线程全开；宿主负载在轮次间有波动，绝对值仅作参考）：
+  - 第 9 轮基线（4 格）：`EntitySection.fasterai$tryQueryIndexed` 自耗时 **715 ms**（3.58% wall / 5.86% active）。
+  - 第 10 轮：两次独立 profile 分别为 **410 ms**（2.05% wall）与 **470 ms**（2.35% wall），相对基线约 **−34%~−43%**；本轮最终 profile 服务器线程空闲 64.14%（活跃 7.16 s，性能口径 13~18 ms/tick），其余热点 `Level.getChunk` 720 ms（3.61% wall）、`BlockCollisions.computeNext` 705 ms（3.53%）、`PathSnapshot.capture` 275 ms（1.38%）、`ChunkMap.tick` 250 ms（1.25%）。
+  - 两次最终 profile 的 `submitted` 为 16058 / 15818，`workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
+- **产物**：`_test/round10_result.md`、`_test/round10_arena_ON.sparkprofile`、`_test/round10_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`、`_test/round8_verify.py`。最终 jar 160366 字节（sha256 `b4fdc40f...e4caa`）已同步到整合包 `mods/`。
+
 ---
 
 ## 六、兼容性与限制
@@ -590,7 +606,7 @@ src/main/java/com/lisheng/fasterentity/
 │   ├── NearestLivingEntitySensorMixin.java / NearestVisibleLivingEntitiesMixin.java
 │   ├── PoiManagerMixin.java      POI 查询区块段掩码缓存
 │   ├── EntityMixin.java          实体碰撞箱变化通知宽相索引
-│   ├── EntitySectionMixin.java   EntitySection 快速遍历 + 4 格宽相网格索引
+│   ├── EntitySectionMixin.java   EntitySection 快速遍历 + 2 格宽相网格索引
 │   ├── EntitySectionStorageMixin.java  区块段直接坐标查表 + sectionKey 注入
 │   ├── ai/EntityBroadphase*.java 宽相常量/状态/查询暂存
 │   ├── SynchedEntityDataMixin.java  实体数据无锁读取
