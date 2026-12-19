@@ -2,6 +2,7 @@ package com.lisheng.fasterentity.mixin;
 
 import com.lisheng.fasterentity.bridge.LevelChunkSectionFluidDuck;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,6 +24,8 @@ public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDu
 
     /** 0 = 未计算，1 = 无流体，2 = 含流体。 */
     @Unique private byte fasterai$fluidPresence;
+    /** 0 = 未计算，1 = 无 MOVING_PISTON，2 = 含 MOVING_PISTON。 */
+    @Unique private byte fasterai$movingPistonPresence;
 
     @Shadow
     public abstract boolean maybeHas(java.util.function.Predicate<BlockState> predicate);
@@ -32,11 +35,13 @@ public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDu
     private void fasterai$invalidateOnSetBlock(int x, int y, int z, BlockState state, boolean moved,
                                                CallbackInfoReturnable<BlockState> cir) {
         this.fasterai$fluidPresence = 0;
+        this.fasterai$movingPistonPresence = 0;
     }
 
     @Inject(method = "read(Lnet/minecraft/network/FriendlyByteBuf;)V", at = @At("HEAD"))
     private void fasterai$invalidateOnRead(FriendlyByteBuf buf, CallbackInfo ci) {
         this.fasterai$fluidPresence = 0;
+        this.fasterai$movingPistonPresence = 0;
     }
 
     @Override
@@ -46,6 +51,17 @@ public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDu
             boolean has = this.maybeHas(state -> !state.getFluidState().isEmpty());
             presence = (byte) (has ? 2 : 1);
             this.fasterai$fluidPresence = presence;
+        }
+        return presence == 2;
+    }
+
+    @Override
+    public boolean fasterai$hasMovingPiston() {
+        byte presence = this.fasterai$movingPistonPresence;
+        if (presence == 0) {
+            boolean has = this.maybeHas(state -> state.is(Blocks.MOVING_PISTON));
+            presence = (byte) (has ? 2 : 1);
+            this.fasterai$movingPistonPresence = presence;
         }
         return presence == 2;
     }

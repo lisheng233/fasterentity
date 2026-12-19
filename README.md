@@ -119,6 +119,9 @@ Every feature can be toggled independently in `config/fasterai-common.toml`; dis
   - a direct incremental x/y/z coordinate loop replaces `Cursor3D.advance()`'s div/mod arithmetic, and cell type (inside/face/edge/corner) is computed by boundary comparisons; when exhausted, `Cursor3DAccessor` sets the vanilla cursor index to `end` so vanilla `computeNext` returns `endOfData()`;
   - whole air sections/chunks are skipped: when the chunk getter is null or the 16³ section is null / `hasOnlyAir`, all remaining x cells of that chunk for the current y/z are air, so the loop jumps `curX` to the chunk's last x; non-air sections still skip individual air blocks via `state.isAir()`;
   - the last chunk and its `LevelChunkSection[]` (non-debug worlds) are cached, and the current section is cached per y, calling `section.getBlockState(x&15,y&15,z&15)` directly instead of per-cell `LevelChunk.getBlockState`;
+  - **type-2 (edge) cell skip** (round 12): vanilla type-2 cells only accept `MOVING_PISTON`; `LevelChunkSectionMixin` caches `fasterai$hasMovingPiston()` on the section palette (`maybeHas(state -> state.is(Blocks.MOVING_PISTON))`, invalidated on `setBlockState` / network `read`). When the current section palette has no `MOVING_PISTON`, type-2 cells are skipped without reading block state (arena stats: ~7.4M non-air type-2 rejections out of 35M non-corner cells);
+  - **deferred `pos.set`**: type/shape fast rejections happen before updating the `MutableBlockPos`; it is only set for blocks that actually call `isSuffocating` / `getCollisionShape` / the result provider;
+  - **full-block moved-shape cache** (`FullBlockShapeCache`): when `shape == Shapes.block()`, avoid allocating a new `ArrayVoxelShape` + three `OffsetDoubleList` via `shape.move(x,y,z)` every time and reuse an immutable world-space cube from a 64-slot thread-local direct-mapped cache keyed by block position (~1.55M hits per 15 s in the arena stats);
   - non-full blocks check `isEmpty()` before `move()`.
   Controlled by `ai.fastBlockCollisions` (toggle `collision`); disabling it runs vanilla `computeNext`.
 - **Skip fluid scanning in dry areas** (`EntityMixin` + `LevelChunkSectionMixin`, `ai.fastFluidCheck`, toggle `fluid`): Forge's `Entity.updateFluidHeightAndDoFluidPushing(Predicate)` calls `level.getFluidState` for every block in the entity AABB each tick. `LevelChunkSectionMixin` caches whether the section palette may contain a non-empty fluid state (`maybeHas(state -> !state.getFluidState().isEmpty())`, palette-only; invalidated on `setBlockState` and network `read`). `EntityMixin` checks at the HEAD of that method whether every section covered by the entity AABB has no fluid (and all involved chunks are loaded `LevelChunk`s): the vanilla loop would produce no `interimCalcs` updates and change no state, so it returns immediately; if any section may contain fluid or a chunk getter is not a loaded `LevelChunk`, it conservatively falls back to the full vanilla scan.
@@ -548,6 +551,23 @@ Built the scenario on a standalone Forge 1.20.1-47.4.23 server from the `The Imm
   - Repeat profile: `Level.getChunk` also absent from the hotspot list; `submitted=15170, path=15014, workerErrors=0`; active 5.89 s.
   - Remaining top self hotspots after: `BlockCollisions.computeNext` 665–740 ms (3.3–3.7% wall), `EntitySection.fasterai$tryQueryIndexed` 430–435 ms (2.15–2.18% wall), `BlockGetter.lambda$clip$2` 210–250 ms (1.05–1.25%), `Entity.skipFluidScanWhenDry` 185 ms (0.93%), `LivingEntity.onClimbable` 160 ms (0.80%).
 - **Artifacts**: `_test/round11_result.md`, `_test/round11_arena_ON.sparkprofile`, `_test/round11_arena_ON_analysis.txt`; script `_test/round8_spark.py`; final jar 162221 bytes (sha256 `f06464fc...bfa58`) synced to the modpack `mods/` folder.
+
+### 5.20 Round 12: BlockCollisions.computeNext branch pruning and full-block shape cache
+
+- **Profiling finding** (temporary stats `-Dfasterai.bcStats=true`, 1000 zombies + 50 villagers arena; 15 s: ~35M non-corner cells / 2.25M computeNext calls):
+  - Branch counts: air 19.47M (55.6%), non-air 15.51M (44.3%); among non-air, type-1 rejects 6.19M, type-2 rejects 7.40M, and only 1.92M (12.4%) reached `getCollisionShape`; non-empty shapes were 1.74M full blocks (90.9%) and 161k non-full; 1.56M block collision shapes returned.
+  - Conclusion: ~87.6% of non-air cells are rejected by type/shape conditions; type-2 (edge) cells only accept `MOVING_PISTON` in vanilla yet still read block state per cell; the full-block result path called `shape.move` ~1.55M times per 15 s.
+- **Changes**:
+  - `LevelChunkSectionMixin` adds `fasterai$hasMovingPiston()` palette cache (`maybeHas(state -> state.is(Blocks.MOVING_PISTON))`, invalidated on `setBlockState` / `read`); `BlockCollisionsMixin` skips type-2 cells entirely (no `getBlockState` / air check) when the current section has no `MOVING_PISTON` (generic non-`LevelChunk` getters keep the vanilla path).
+  - `BlockCollisionsMixin` defers `pos.set(x,y,z)` until after type/shape fast rejections, only for blocks that call `isSuffocating` / `getCollisionShape` / the result provider.
+  - New `FullBlockShapeCache`: for full blocks (`shape == Shapes.block()`), reuse an immutable world-space moved cube from a 64-slot thread-local direct-mapped cache keyed by block position instead of allocating `ArrayVoxelShape` + three `OffsetDoubleList` on every hit.
+  - `LevelChunkSectionFluidDuck` gains `fasterai$hasMovingPiston()` (implemented by `LevelChunkSectionMixin`).
+- **Measured** (20 s spark, 1000 zombies + 50 villagers, 16 threads all on):
+  - Before (round 11 `round11_arena_ON.sparkprofile`): `BlockCollisions.handler$...computeNext` self time **665 ms** (3.33% wall / 11.59% active; repeat 740 ms / 3.70% wall), perf 12–13 ms/tick.
+  - After (`round12_arena_ON.sparkprofile`, fresh world, same perf range): **530 ms** (2.65% wall / 8.73% active) — **−135 ms (−20% wall, −2.86 pp active share)**; `submitted=16066, path=15800, workerErrors=0`, all 1000 zombies + 50 villagers alive.
+  - A separate repeat under slower host load (perf ~22 ms/tick) measured 600 ms; absolute values are host-dependent and indicative only.
+  - Remaining top self hotspots after: `EntitySection.fasterai$tryQueryIndexed` 390 ms (1.95% wall), `PalettedContainer.copy` 245 ms (1.23%, PathSnapshot), `BlockStateBase.getCollisionShape` 210 ms (1.05%, mostly ClipContext, ~21% from computeNext), `Unsafe.allocateInstance` 160 ms (0.80%), `VoxelShape.get` 155 ms (0.78%).
+- **Artifacts**: `_test/round12_result.md`, `_test/round12_arena_ON.sparkprofile`, `_test/round12_arena_ON_analysis.txt`; script `_test/round8_spark.py`; final jar 164526 bytes (sha256 `11c7c8e5...af3044`) synced to the modpack `mods/` folder.
 
 ---
 

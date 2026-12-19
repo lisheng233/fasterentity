@@ -119,6 +119,9 @@
   - 用显式增量坐标循环替代 `Cursor3D.advance()` 的取模/除法运算，类型判定（inside/face/edge/corner）直接比较坐标是否在边界上；区域耗尽时用 `Cursor3DAccessor` 把原版游标 index 置为 end，再交给原版 `computeNext` 返回 `endOfData()`；
   - 空气/空区块段整段跳过：chunk getter 为 null，或当前 16³ 区块段为 null / `hasOnlyAir` 时，同一 chunk 内当前 y/z 下剩余 x 全部是空气，直接跳到该 chunk 末尾（`curX = min(chunkEndX, maxX)`）；非空 section 内的空气方块仍逐格 `state.isAir()` 跳过；
   - 缓存最近区块及其 `LevelChunkSection[]`（非调试世界），按 y 缓存当前 section，直接 `section.getBlockState(x&15,y&15,z&15)`，省去逐格 `LevelChunk.getBlockState` 与段索引查找；
+  - **edge 型格子（type==2）跳过**（第 12 轮）：原版 type==2 只接受 `MOVING_PISTON`，而 `LevelChunkSectionMixin` 在区块段调色板上缓存 `fasterai$hasMovingPiston()`（`maybeHas(state -> state.is(Blocks.MOVING_PISTON))`，`setBlockState` / 网络 `read` 时失效）；当前 section 调色板不含 MOVING_PISTON 时，type==2 格子直接跳过，不再读取方块状态（1000 僵尸围场统计中非空气 type2 拒绝约 740 万次 / 3500 万格）；
+  - **推迟 `pos.set`**：类型/形状快速拒绝在 `pos.set` 之前完成，只为真正调用 `getCollisionShape` / `isSuffocating` / 结果提供器的方块更新 `MutableBlockPos`；
+  - **实心整方块位移形状缓存**（`FullBlockShapeCache`）：`shape == Shapes.block()` 时不再每次 `shape.move(x,y,z)` 新建 `ArrayVoxelShape` + 3 个 `OffsetDoubleList`，改为按坐标在线程本地 64 槽直接映射缓存中复用不可变的世界坐标整方块形状（统计中每 15 s 约 155 万次命中该分支）；
   - 非满方块在 `move()` 前先检查 `isEmpty()`，空形状不再构造位移形状。
   由运行期开关 `ai.fastBlockCollisions`（toggle `collision`）控制；关闭时原版 `computeNext` 照常执行。
 - **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`，toggle `fluid`）：Forge 的 `Entity.updateFluidHeightAndDoFluidPushing(Predicate)` 每 tick 对每个实体 AABB 内所有方块调用 `level.getFluidState`。`LevelChunkSectionMixin` 在 16³ 区块段上缓存「调色板是否可能含非空流体方块」（`maybeHas(state -> !state.getFluidState().isEmpty())`，仅遍历调色板条目；`setBlockState` 与网络 `read` 时失效）。`EntityMixin` 在该方法 HEAD 检查实体 AABB 覆盖的所有区块段：若全部无流体（且所涉 chunk 都是已加载 `LevelChunk`），原版循环不会产生任何 `interimCalcs` 更新、也不会改变任何状态，直接返回；遇到未加载/非 `LevelChunk` getter 或任一 section 含流体时保守回退原版完整扫描。
@@ -561,6 +564,23 @@
   - 复测 profile：`Level.getChunk` 同样未进入热点榜；`submitted=15170, path=15014, workerErrors=0`；活跃 5.89 s。
   - 优化后当前主要自热点：`BlockCollisions.computeNext` 665~740 ms（3.3%~3.7% wall）、`EntitySection.fasterai$tryQueryIndexed` 430~435 ms（2.15%~2.18% wall）、`BlockGetter.lambda$clip$2` 210~250 ms（1.05%~1.25%）、`Entity.skipFluidScanWhenDry` 185 ms（0.93%）、`LivingEntity.onClimbable` 160 ms（0.80%）。
 - **产物**：`_test/round11_result.md`、`_test/round11_arena_ON.sparkprofile`、`_test/round11_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 162221 字节（sha256 `f06464fc...bfa58`）已同步到整合包 `mods/`。
+
+### 5.20 第 12 轮：BlockCollisions.computeNext 分支裁剪与整方块形状缓存
+
+- **统计定位**（临时统计 `-Dfasterai.bcStats=true`，1000 僵尸 + 50 村民围场，15 s 约 3500 万非角格子 / 225 万次 computeNext 调用）：
+  - 各分支：air 1947 万（55.6%）、非空气 1551 万（44.3%）；非空气中 type1 拒绝 619 万、type2 拒绝 740 万，只有 192 万（12.4%）真正进入 `getCollisionShape`；非空形状中整方块 174 万（90.9%）、非满 16 万；返回碰撞形状 156 万次。
+  - 结论：约 87.6% 的非空气格子被类型/形状条件直接拒绝；type2（edge 型，两个轴都在扫描边界上）原版只接受 `MOVING_PISTON`，却仍逐格读取方块状态；整方块返回路径每 15 s 调用 `shape.move` 约 155 万次。
+- **变更**：
+  - `LevelChunkSectionMixin` 新增 `fasterai$hasMovingPiston()` 调色板缓存（`maybeHas(state -> state.is(Blocks.MOVING_PISTON))`，`setBlockState` / `read` 失效）；`BlockCollisionsMixin` 在当前 section 不含 `MOVING_PISTON` 时直接跳过 type==2 格子，不再做 `getBlockState` / 空气检查（generic 非 `LevelChunk` getter 回退原逻辑）。
+  - `BlockCollisionsMixin` 把 `pos.set(x,y,z)` 推迟到类型/形状快速拒绝之后，只为需要 `isSuffocating` / `getCollisionShape` / `resultProvider` 的方块更新位置。
+  - 新增 `FullBlockShapeCache`：整方块（`shape == Shapes.block()`）命中时按坐标复用线程本地 64 槽缓存的世界坐标移动后形状（`VoxelShape` 不可变），避免每次 `shape.move` 新建 `ArrayVoxelShape` + 3 个 `OffsetDoubleList`。
+  - `LevelChunkSectionFluidDuck` 增加 `fasterai$hasMovingPiston()` 接口方法（仍由 `LevelChunkSectionMixin` 实现）。
+- **实测**（20 s spark，1000 僵尸 + 50 村民，16 线程全开）：
+  - 优化前（第 11 轮 `round11_arena_ON.sparkprofile`）：`BlockCollisions.handler$...computeNext` 自耗时 **665 ms**（3.33% wall / 11.59% active；复测 740 ms / 3.70% wall），perf 12~13 ms/tick。
+  - 优化后（`round12_arena_ON.sparkprofile`，新世界/同负载）：**530 ms**（2.65% wall / 8.73% active），**−135 ms（−20% wall，active 占比 −2.86 pp）**；`submitted=16066, path=15800, workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
+  - 另一次独立复测在宿主较慢时（perf ~22 ms/tick）测得 600 ms，绝对值受宿主影响，仅作参考。
+  - 优化后当前主要自热点：`EntitySection.fasterai$tryQueryIndexed` 390 ms（1.95% wall）、`PalettedContainer.copy` 245 ms（1.23%，PathSnapshot）、`BlockStateBase.getCollisionShape` 210 ms（1.05%，主要来自 ClipContext，约 21% 来自 computeNext）、`Unsafe.allocateInstance` 160 ms（0.80%）、`VoxelShape.get` 155 ms（0.78%）。
+- **产物**：`_test/round12_result.md`、`_test/round12_arena_ON.sparkprofile`、`_test/round12_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 164526 字节（sha256 `11c7c8e5...af3044`）已同步到整合包 `mods/`。
 
 ---
 

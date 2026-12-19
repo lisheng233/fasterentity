@@ -1,5 +1,7 @@
 package com.lisheng.fasterentity.mixin;
 
+import com.lisheng.fasterentity.ai.FullBlockShapeCache;
+import com.lisheng.fasterentity.bridge.LevelChunkSectionFluidDuck;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Cursor3D;
@@ -86,6 +88,8 @@ public abstract class BlockCollisionsMixin {
     /** 0=越界, 1=section==null, 2=hasOnlyAir, 3=可读取的非空 section, -1=非 LevelChunk 回退通用 getBlockState。 */
     @Unique private int fasterai$lastSectionState;
     @Unique private LevelChunkSection fasterai$lastSectionObj;
+    /** 当前 section 调色板是否含 MOVING_PISTON（edge/type2 格子只可能是 MOVING_PISTON 才参与碰撞）。 */
+    @Unique private boolean fasterai$lastSectionHasPiston;
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "computeNext", at = @At("HEAD"), cancellable = true)
@@ -156,6 +160,7 @@ public abstract class BlockCollisionsMixin {
                 this.fasterai$lastSectionY = Integer.MIN_VALUE;
                 this.fasterai$lastSectionState = -1;
                 this.fasterai$lastSectionObj = null;
+                this.fasterai$lastSectionHasPiston = false;
             }
 
             BlockGetter getter = this.fasterai$lastGetter;
@@ -176,17 +181,22 @@ public abstract class BlockCollisionsMixin {
                     if (sectionIndex < 0 || sectionIndex >= this.fasterai$lastSections.length) {
                         this.fasterai$lastSectionState = 0;
                         this.fasterai$lastSectionObj = null;
+                        this.fasterai$lastSectionHasPiston = false;
                     } else {
                         LevelChunkSection section = this.fasterai$lastSections[sectionIndex];
                         if (section == null) {
                             this.fasterai$lastSectionState = 1;
                             this.fasterai$lastSectionObj = null;
+                            this.fasterai$lastSectionHasPiston = false;
                         } else if (section.hasOnlyAir()) {
                             this.fasterai$lastSectionState = 2;
                             this.fasterai$lastSectionObj = null;
+                            this.fasterai$lastSectionHasPiston = false;
                         } else {
                             this.fasterai$lastSectionState = 3;
                             this.fasterai$lastSectionObj = section;
+                            this.fasterai$lastSectionHasPiston =
+                                ((LevelChunkSectionFluidDuck) (Object) section).fasterai$hasMovingPiston();
                         }
                     }
                 }
@@ -198,11 +208,15 @@ public abstract class BlockCollisionsMixin {
                     }
                     continue;
                 }
+                if (type == 2 && !this.fasterai$lastSectionHasPiston) {
+                    // edge 型格子（两个轴都在扫描边界上）原版只接受 MOVING_PISTON；
+                    // 整段调色板都不含 MOVING_PISTON 时无需读取方块状态。
+                    continue;
+                }
                 state = this.fasterai$lastSectionObj.getBlockState(x & 15, y & 15, z & 15);
                 if (state.isAir()) {
                     continue;
                 }
-                this.pos.set(x, y, z);
             } else {
                 this.pos.set(x, y, z);
                 state = getter.getBlockState(this.pos);
@@ -210,11 +224,20 @@ public abstract class BlockCollisionsMixin {
                     continue;
                 }
             }
-            if (this.onlySuffocatingBlocks && !state.isSuffocating(getter, this.pos)
-                || type == 1 && !state.hasLargeCollisionShape()
-                || type == 2 && !state.is(Blocks.MOVING_PISTON)) {
+            if (this.onlySuffocatingBlocks) {
+                this.pos.set(x, y, z);
+                if (!state.isSuffocating(getter, this.pos)) {
+                    continue;
+                }
+            }
+            if (type == 1 && !state.hasLargeCollisionShape()) {
                 continue;
             }
+            if (type == 2 && !state.is(Blocks.MOVING_PISTON)) {
+                continue;
+            }
+            // 大多数非空气格子在上面被类型/形状快速拒绝，pos.set 推迟到这里只给真正调用形状/结果提供器的方块
+            this.pos.set(x, y, z);
             VoxelShape shape = state.getCollisionShape(this.collisionGetter, this.pos, this.context);
             if (shape.isEmpty()) {
                 continue;
@@ -224,7 +247,7 @@ public abstract class BlockCollisionsMixin {
                     (double) x + 1.0D, (double) y + 1.0D, (double) z + 1.0D)) {
                     continue;
                 }
-                cir.setReturnValue(this.resultProvider.apply(this.pos, shape.move((double) x, (double) y, (double) z)));
+                cir.setReturnValue(this.resultProvider.apply(this.pos, FullBlockShapeCache.get(x, y, z)));
                 return;
             }
             VoxelShape moved = shape.move((double) x, (double) y, (double) z);
