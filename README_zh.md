@@ -124,7 +124,9 @@
 - **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`，toggle `fluid`）：Forge 的 `Entity.updateFluidHeightAndDoFluidPushing(Predicate)` 每 tick 对每个实体 AABB 内所有方块调用 `level.getFluidState`。`LevelChunkSectionMixin` 在 16³ 区块段上缓存「调色板是否可能含非空流体方块」（`maybeHas(state -> !state.getFluidState().isEmpty())`，仅遍历调色板条目；`setBlockState` 与网络 `read` 时失效）。`EntityMixin` 在该方法 HEAD 检查实体 AABB 覆盖的所有区块段：若全部无流体（且所涉 chunk 都是已加载 `LevelChunk`），原版循环不会产生任何 `interimCalcs` 更新、也不会改变任何状态，直接返回；遇到未加载/非 `LevelChunk` getter 或任一 section 含流体时保守回退原版完整扫描。
 - **无追踪玩家时跳过 `ServerEntity.sendChanges`**（`ServerEntityMixin`，`ai.fastUnobservedTracking`）：原版 `ChunkMap.tick` 对所有处于 entity ticking 范围的实体调用 `sendChanges()`，即使 `TrackedEntity.seenBy` 为空也会构造位置/朝向/速度/实体数据包并广播到空集合。spark 在无玩家在线压测中显示 `sendChanges/sendDirtyEntityData` 合计占服务器线程约 7%~11%。`ServerEntityMixin` 通过 `addPairing/removePairing` 维护追踪观察者计数：计数为 0 且实体不是 `ServerPlayer` 时直接跳过 `sendChanges()`；首个观察者加入前刷新 `trackedDataValues`，随后 `sendChanges` 会按原版补发位置/朝向/脏数据。关闭开关后原版逻辑照常执行。
 - **ChunkMap 实体追踪 tick 无分配化**（`ChunkMapMixin` + `ChunkMapAccessor` + `TrackedEntityMixin`，同属 `ai.fastUnobservedTracking`）：原版 `ChunkMap.tick` 对每个被追踪实体每 tick 都 `SectionPos.of(entity)` 新建 `SectionPos`、`sectionPos.chunk().toLong()` 新建 `ChunkPos` 并调用 `SectionPos.equals` 与 `DistanceManager.inEntityTickingRange`。重写后的循环直接用 `entity.blockPosition()` 计算 section 坐标与 `lastSectionPos` 的 x/y/z 比较（只有真的跨段才分配新 `SectionPos` 并 `updatePlayers`），用 `ChunkPos.asLong(sx,sz)` 得到 chunk key，并在同一 tick 内用 16 槽直接映射缓存 `inEntityTickingRange` 结果；在调用 `sendChanges()` 前还通过 `ServerEntityDuck#fasterai$shouldSync()` 判断是否需要同步（与 `ServerEntityMixin` 同一判定：有观察者或是 `ServerPlayer`），无观察者时连方法调用都省去；逻辑与顺序与原版一致。
-- **`ServerChunkCache.getChunk` 主线程 FULL 区块同 tick 缓存**（`ServerChunkCacheMixin`，`ai.fastChunkLookup`，toggle `chunk`）：原版只有 4 槽 `lastChunk` 缓冲，而高速 AI/寻路/碰撞每 tick 会在同一批区块上反复查询（`Level.getBlockState`/`getChunkForCollisions`、`PathNavigationRegion` 构造对每只生物遍历约 64 个区块等），4 槽缓冲几乎每轮未命中并反复进入 `getChunkFutureMainThread` 与 map 查找。这里在主线程上维护「当前 gameTime 内已加载 FULL 区块」的 `Long2ObjectOpenHashMap<ChunkAccess>` 缓存：HEAD 命中直接返回，未命中走原版并在 RETURN 缓存非 null 结果，gameTime 变化整表清空（每 tick 自动失效，不返回跨 tick 卸载/重建的旧区块；区块对象本身不变，tick 内方块更新实时可见）。
+- **`Level` / `ServerChunkCache` 主线程 FULL 区块同 tick 缓存**（`LevelMixin` + `ServerChunkCacheMixin`，`ai.fastChunkLookup`，toggle `chunk`）：原版只有 4 槽 `lastChunk` 缓冲，而高速 AI/寻路/碰撞每 tick 会在同一批区块上反复查询（`Level.getBlockState`/`getChunkForCollisions`、`PathNavigationRegion` 构造对每只生物遍历约 64 个区块等），4 槽缓冲几乎每轮未命中并反复进入 `getChunkFutureMainThread` 与 map 查找。第 11 轮统计显示 1000 僵尸围场每 tick 约 5~8 万次 FULL 查询、命中率 99.97%，但每 tick 活跃区块仅 8~21 个。现在：
+  - `LevelMixin` 在 `Level.getChunk(int,int,ChunkStatus,boolean)` 前加一层 **128 槽直接映射缓存**（槽位 `(x*31+z*17)&127`，槽内保存 key、tick、`ChunkAccess`）：仅服务端主线程、仅 `ChunkStatus.FULL`、仅非 null 结果；命中直接返回，跳过 `getChunkSource().getChunk(...)` 与哈希查找；tick 不同自动失效，无需清表；未命中走后续逻辑并在 RETURN 写入槽位。
+  - `ServerChunkCacheMixin` 保留「当前 gameTime 内已加载 FULL 区块」的 `Long2ObjectOpenHashMap<ChunkAccess>` 作为未命中兜底（覆盖直接调用 `chunkSource.getChunk` 的路径）；HEAD 命中直接返回，未命中走原版并在 RETURN 缓存，gameTime 变化整表清空（每 tick 自动失效，不返回跨 tick 卸载/重建的旧区块；区块对象本身不变，tick 内方块更新实时可见）。
 - **实体同 tick 方块状态查询缓存**（`EntityMixin`，`ai.fastEntityBlockCache`，toggle `blockcache`）：`getOnPos(float)` / `getBlockStateOnLegacy()` / `getBlockStateOn()` 按 `tickCount + BlockPos` 缓存 `level.getBlockState` 结果，避免 `Entity.move`/`getOnPosLegacy`/`getBlockStateOnLegacy` 在同一 tick 内对同一支撑方块重复查区块；tick 变化自动失效。
 - **`LivingEntity.onClimbable()` 同 tick 结果缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`，toggle `ladder`）：Forge 默认 `fullBoundingBoxLadders=true`，每次 `onClimbable()` 都遍历碰撞箱覆盖的所有方块、逐个 `level.getBlockState` 并做 `CLIMBABLE` 标签查询（`Holder.Reference → SetN.contains`）；而 `onClimbable()` 会被 `isPushable()`（密集挤压时每对相邻实体都会调用）与 `aiStep` 每 tick 多次触发。这里按 `tickCount + blockPosition 引用 + AABB 引用` 缓存同 tick 结果（`AABB` 字段均为 final 且 `setBoundingBox` 总替换引用，`BlockPos` 不可变、`blockPosition()` 只在跨方块时换新对象，因此两次引用比较即可代表当前碰撞箱/方块位置，命中时无需再做 6 次 `floor/ceil` 与 9 个整数字段比较），命中时直接返回并在存在梯子时恢复 `lastClimbablePos`；未命中时才调用原版 `ForgeHooks.isLivingOnLadder`；旁观者走原版。spark 中 `SetN.probe` 从 815 ms 降到 325 ms（−60%），`onClimbable` inclusive 从 970 ms 降到 315 ms（−67%）；第 9 轮进一步改为引用比较后，1000 僵尸围场 20 s profile 中 `LivingEntity.onClimbable` 自耗时从 295 ms 降到 225 ms（−24%）。
 
@@ -148,7 +150,7 @@
 | `ai.fastEntityDataAccess` | `true` | `SynchedEntityData.getItem` 跳过读写锁直接读取 |
 | `ai.fastEntityLookup` | `true` | `EntitySection` 原始列表直读 + `EntitySectionStorage` 直接坐标查表 + `forClass` 测试跳过重复 `tryCast` |
 | `ai.fastEntityBroadphase` | `true` | 区块段内 2 格宽相网格索引（小范围 AABB 查询走子格桶；大范围/不一致时回退原始列表） |
-| `ai.fastChunkLookup` | `true` | `ServerChunkCache.getChunk` 主线程 FULL 区块同 tick 缓存（按 gameTime 失效） |
+| `ai.fastChunkLookup` | `true` | `Level.getChunk` 128 槽直映缓存 + `ServerChunkCache.getChunk` 同 tick map 兜底（按 gameTime 失效） |
 | `ai.fastEntityBlockCache` | `true` | 实体 `getOnPos` / `getBlockStateOnLegacy` / `getBlockStateOn` 的同 tick 方块状态缓存 |
 | `ai.fastBlockCollisions` | `true` | `BlockCollisions` 显式坐标遍历 + 空区块段跳段 + `LevelChunkSection` 直读 |
 | `ai.fastFluidCheck` | `true` | 实体流体扫描快速跳过（区块段缓存是否含流体；AABB 全无流体时直接返回） |
@@ -546,6 +548,20 @@
   - 两次最终 profile 的 `submitted` 为 16058 / 15818，`workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
 - **产物**：`_test/round10_result.md`、`_test/round10_arena_ON.sparkprofile`、`_test/round10_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`、`_test/round8_verify.py`。最终 jar 160366 字节（sha256 `b4fdc40f...e4caa`）已同步到整合包 `mods/`。
 
+### 5.19 第 11 轮：Level.getChunk 直映快速路径
+
+- **统计定位**（临时统计 `-Dfasterai.chunkStats=true`，1000 僵尸 + 50 村民围场）：十几秒内累计约 **2100 万次** `Level/ServerChunkCache.getChunk` FULL 查询，既有同 tick map 缓存命中率 **99.97%**（`hits=21,093,140 / calls=21,100,000`），每 tick 涉及区块仅 **8~21 个**（`cacheSize=8..21`），每 tick 约 5~8 万次调用；主要成本是高频调用下的 `Level.getChunk` 方法链 + `ServerChunkCache` 回调 + `Long2ObjectOpenHashMap.get`。
+- **变更**（`LevelMixin` + `ai.fastChunkLookup`）：
+  - 在 `Level.getChunk(int,int,ChunkStatus,boolean)` HEAD 加 128 槽直接映射缓存：槽位 `(chunkX*31 + chunkZ*17) & 127`，槽内保存 key、tick 与 `ChunkAccess` 引用；仅服务端主线程（`ServerLevel.getServer().isSameThread()`）、仅 `ChunkStatus.FULL`、仅非 null 结果。
+  - 命中直接返回，跳过 `getChunkSource().getChunk(...)` 虚拟调用、`ServerChunkCacheMixin` 回调与 map 查找；tick 不同自动失效（比较槽内 tick），无需清表。
+  - 未命中继续走原版后续（`ServerChunkCacheMixin` 的 map 缓存兜底），RETURN 时写入槽位；`ServerChunkCacheMixin` 保留不变，覆盖直接调用 `chunkSource.getChunk` 的路径。
+- **实测**（20 s spark，1000 僵尸 + 50 村民，16 线程全开；两次独立 profile）：
+  - 优化前（第 10 轮 `round10_arena_ON.sparkprofile`）：`Level.getChunk` 自耗时 **720 ms**（3.61% wall / 10.06% active），服务器线程空闲 64.14%（活跃 7.16 s）。
+  - 优化后（`round11_arena_ON.sparkprofile`）：`Level.getChunk` 退出热点榜（采样命中仅 ~10 ms 级）；服务器线程空闲 **71.26%**（活跃 5.74 s），perf 12~13 ms/tick；`submitted=16094, path=15878, workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
+  - 复测 profile：`Level.getChunk` 同样未进入热点榜；`submitted=15170, path=15014, workerErrors=0`；活跃 5.89 s。
+  - 优化后当前主要自热点：`BlockCollisions.computeNext` 665~740 ms（3.3%~3.7% wall）、`EntitySection.fasterai$tryQueryIndexed` 430~435 ms（2.15%~2.18% wall）、`BlockGetter.lambda$clip$2` 210~250 ms（1.05%~1.25%）、`Entity.skipFluidScanWhenDry` 185 ms（0.93%）、`LivingEntity.onClimbable` 160 ms（0.80%）。
+- **产物**：`_test/round11_result.md`、`_test/round11_arena_ON.sparkprofile`、`_test/round11_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 162221 字节（sha256 `f06464fc...bfa58`）已同步到整合包 `mods/`。
+
 ---
 
 ## 六、兼容性与限制
@@ -615,6 +631,7 @@ src/main/java/com/lisheng/fasterentity/
 │   ├── BehaviorMixin.java        Behavior.hasRequiredMemories 记忆条件版本缓存
 │   ├── SecondaryPoiSensorMixin.java 无职业村民空次要职业点短路
 │   ├── LivingEntityMixin.java     onClimbable 同 tick 结果缓存
+│   ├── LevelMixin.java           Level.getChunk 128 槽直映缓存（快速路径）
 │   ├── ServerChunkCacheMixin.java FULL 区块同 tick 缓存
 │   ├── ChunkMapMixin.java / ChunkMapAccessor.java / TrackedEntityMixin.java  ChunkMap 实体追踪循环优化
 │   ├── Cursor3DAccessor.java     耗尽游标状态，供 BlockCollisions 返回 endOfData

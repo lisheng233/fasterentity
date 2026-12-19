@@ -19,6 +19,7 @@
     "GoalMixin",
     "GoalSelectorMixin",
     "LevelChunkSectionMixin",
+    "LevelMixin",
     "LivingEntityMixin",
     "MoveToTargetSinkMixin",
     "NearestLivingEntitySensorMixin",
