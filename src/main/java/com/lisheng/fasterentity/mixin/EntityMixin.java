@@ -145,38 +145,36 @@ public abstract class EntityMixin implements EntityIndexDuck {
     @Unique
     private boolean fasterai$hasNoFluidInAABB() {
         Entity self = (Entity) (Object) this;
-        AABB aabb = self.getBoundingBox().deflate(0.001D);
-        int x0 = Mth.floor(aabb.minX);
-        int x1 = Mth.ceil(aabb.maxX);
-        int y0 = Mth.floor(aabb.minY);
-        int y1 = Mth.ceil(aabb.maxY);
-        int z0 = Mth.floor(aabb.minZ);
-        int z1 = Mth.ceil(aabb.maxZ);
+        AABB bb = self.getBoundingBox();
+        // 等价于 getBoundingBox().deflate(0.001D) 后再 floor/ceil，但不分配 AABB 对象
+        int x0 = Mth.floor(bb.minX + 0.001D);
+        int x1 = Mth.ceil(bb.maxX - 0.001D);
+        int y0 = Mth.floor(bb.minY + 0.001D);
+        int y1 = Mth.ceil(bb.maxY - 0.001D);
+        int z0 = Mth.floor(bb.minZ + 0.001D);
+        int z1 = Mth.ceil(bb.maxZ - 0.001D);
+        if (x0 >= x1 || z0 >= z1) {
+            return true;
+        }
         Level level = self.level();
-        int lastChunkX = Integer.MIN_VALUE;
-        int lastChunkZ = Integer.MIN_VALUE;
-        LevelChunk chunk = null;
-        LevelChunkSection[] sections = null;
-        for (int x = x0; x < x1; x++) {
-            int chunkX = x >> 4;
-            for (int z = z0; z < z1; z++) {
-                int chunkZ = z >> 4;
-                if (chunkX != lastChunkX || chunkZ != lastChunkZ) {
-                    BlockGetter getter = level.getChunkForCollisions(chunkX, chunkZ);
-                    if (!(getter instanceof LevelChunk levelChunk)) {
-                        return false;
-                    }
-                    chunk = levelChunk;
-                    sections = chunk.getSections();
-                    lastChunkX = chunkX;
-                    lastChunkZ = chunkZ;
+        int minSection = level.getMinSection();
+        int sx0 = x0 >> 4;
+        int sx1 = (x1 - 1) >> 4;
+        int sz0 = z0 >> 4;
+        int sz1 = (z1 - 1) >> 4;
+        int sy0 = (y0 >> 4) - minSection;
+        int sy1 = ((y1 - 1) >> 4) - minSection;
+        for (int cx = sx0; cx <= sx1; cx++) {
+            for (int cz = sz0; cz <= sz1; cz++) {
+                BlockGetter getter = level.getChunkForCollisions(cx, cz);
+                if (!(getter instanceof LevelChunk chunk)) {
+                    return false;
                 }
-                for (int y = y0; y < y1; y++) {
-                    int sectionIndex = chunk.getSectionIndex(y);
-                    if (sectionIndex < 0 || sectionIndex >= sections.length) {
-                        continue;
-                    }
-                    LevelChunkSection section = sections[sectionIndex];
+                LevelChunkSection[] sections = chunk.getSections();
+                int a = Math.max(0, sy0);
+                int b = Math.min(sections.length - 1, sy1);
+                for (int sy = a; sy <= b; sy++) {
+                    LevelChunkSection section = sections[sy];
                     if (section == null || section.hasOnlyAir()) {
                         continue;
                     }

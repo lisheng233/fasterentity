@@ -124,7 +124,7 @@
   - **实心整方块位移形状缓存**（`FullBlockShapeCache`）：`shape == Shapes.block()` 时不再每次 `shape.move(x,y,z)` 新建 `ArrayVoxelShape` + 3 个 `OffsetDoubleList`，改为按坐标在线程本地 64 槽直接映射缓存中复用不可变的世界坐标整方块形状（统计中每 15 s 约 155 万次命中该分支）；
   - 非满方块在 `move()` 前先检查 `isEmpty()`，空形状不再构造位移形状。
   由运行期开关 `ai.fastBlockCollisions`（toggle `collision`）控制；关闭时原版 `computeNext` 照常执行。
-- **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`，toggle `fluid`）：Forge 的 `Entity.updateFluidHeightAndDoFluidPushing(Predicate)` 每 tick 对每个实体 AABB 内所有方块调用 `level.getFluidState`。`LevelChunkSectionMixin` 在 16³ 区块段上缓存「调色板是否可能含非空流体方块」（`maybeHas(state -> !state.getFluidState().isEmpty())`，仅遍历调色板条目；`setBlockState` 与网络 `read` 时失效）。`EntityMixin` 在该方法 HEAD 检查实体 AABB 覆盖的所有区块段：若全部无流体（且所涉 chunk 都是已加载 `LevelChunk`），原版循环不会产生任何 `interimCalcs` 更新、也不会改变任何状态，直接返回；遇到未加载/非 `LevelChunk` getter 或任一 section 含流体时保守回退原版完整扫描。
+- **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`，toggle `fluid`）：Forge 的 `Entity.updateFluidHeightAndDoFluidPushing(Predicate)` 每 tick 对每个实体 AABB 内所有方块调用 `level.getFluidState`。`LevelChunkSectionMixin` 在 16³ 区块段上缓存「调色板是否可能含非空流体方块」（`maybeHas(state -> !state.getFluidState().isEmpty())`，仅遍历调色板条目；`setBlockState` 与网络 `read` 时失效）。`EntityMixin` 在该方法 HEAD 检查实体 AABB 覆盖的所有区块段：若全部无流体（且所涉 chunk 都是已加载 `LevelChunk`），原版循环不会产生任何 `interimCalcs` 更新、也不会改变任何状态，直接返回；遇到未加载/非 `LevelChunk` getter 或任一 section 含流体时保守回退原版完整扫描。第 15 轮优化：不再 `deflate(0.001)` 分配新 AABB，直接由碰撞箱边界计算等价方块范围；检查粒度从逐方块（约 36 次 section 检查/实体 tick）改为去重后的 chunk×section 范围（通常 1~2 个 section），每 tick 自耗时从 145 ms 降到 115 ms。
 - **无追踪玩家时跳过 `ServerEntity.sendChanges`**（`ServerEntityMixin`，`ai.fastUnobservedTracking`）：原版 `ChunkMap.tick` 对所有处于 entity ticking 范围的实体调用 `sendChanges()`，即使 `TrackedEntity.seenBy` 为空也会构造位置/朝向/速度/实体数据包并广播到空集合。spark 在无玩家在线压测中显示 `sendChanges/sendDirtyEntityData` 合计占服务器线程约 7%~11%。`ServerEntityMixin` 通过 `addPairing/removePairing` 维护追踪观察者计数：计数为 0 且实体不是 `ServerPlayer` 时直接跳过 `sendChanges()`；首个观察者加入前刷新 `trackedDataValues`，随后 `sendChanges` 会按原版补发位置/朝向/脏数据。关闭开关后原版逻辑照常执行。
 - **ChunkMap 实体追踪 tick 无分配化**（`ChunkMapMixin` + `ChunkMapAccessor` + `TrackedEntityMixin`，同属 `ai.fastUnobservedTracking`）：原版 `ChunkMap.tick` 对每个被追踪实体每 tick 都 `SectionPos.of(entity)` 新建 `SectionPos`、`sectionPos.chunk().toLong()` 新建 `ChunkPos` 并调用 `SectionPos.equals` 与 `DistanceManager.inEntityTickingRange`。重写后的循环直接用 `entity.blockPosition()` 计算 section 坐标与 `lastSectionPos` 的 x/y/z 比较（只有真的跨段才分配新 `SectionPos` 并 `updatePlayers`），用 `ChunkPos.asLong(sx,sz)` 得到 chunk key，并在同一 tick 内用 16 槽直接映射缓存 `inEntityTickingRange` 结果；在调用 `sendChanges()` 前还通过 `ServerEntityDuck#fasterai$shouldSync()` 判断是否需要同步（与 `ServerEntityMixin` 同一判定：有观察者或是 `ServerPlayer`），无观察者时连方法调用都省去；逻辑与顺序与原版一致。
 - **`Level` / `ServerChunkCache` 主线程 FULL 区块同 tick 缓存**（`LevelMixin` + `ServerChunkCacheMixin`，`ai.fastChunkLookup`，toggle `chunk`）：原版只有 4 槽 `lastChunk` 缓冲，而高速 AI/寻路/碰撞每 tick 会在同一批区块上反复查询（`Level.getBlockState`/`getChunkForCollisions`、`PathNavigationRegion` 构造对每只生物遍历约 64 个区块等），4 槽缓冲几乎每轮未命中并反复进入 `getChunkFutureMainThread` 与 map 查找。第 11 轮统计显示 1000 僵尸围场每 tick 约 5~8 万次 FULL 查询、命中率 99.97%，但每 tick 活跃区块仅 8~21 个。现在：
@@ -608,6 +608,19 @@
   - 自动应用回归检查（1000 僵尸 + 50 村民 12 s）：`submitted=10810, path=10502, autoApplied=8218, consumedExact=444, consumedStale=1376, superseded=476, cancelled=44, workerErrors=0`，存活 1000/50 稳定。
   - 说明：第一次构建尝试省略 Mixin 回调参数被运行时拒绝（Mixin 0.8.5 要求保留 `CallbackInfo/CallbackInfoReturnable`），已恢复签名；最终实现仍保留回调对象，但绝大多数调用不再进入 `AsyncPathManager` 与接口调用。
 - **产物**：`_test/round14_result.md`、`_test/round14_arena_ON.sparkprofile`、`_test/round14_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 164901 字节（sha256 `aae77564...a772db`）已同步到整合包 `mods/`。
+
+### 5.23 第 15 轮：流体扫描快速判空按区块段去重
+
+- **问题**：第 13 轮 profile 中 `Entity.handler$...skipFluidScanWhenDry` 自耗时 145 ms（0.73% wall），`hasNoFluidInAABB` 每次调用都会 `getBoundingBox().deflate(0.001D)` 分配新 `AABB`，并按方块坐标（约 3×4×3 = 36 次）对同一 section 重复调用 `fasterai$hasFluid()` 与 `getSectionIndex(y)`。
+- **变更**（`EntityMixin.fasterai$hasNoFluidInAABB`）：
+  - 不再分配 deflate 后的 `AABB`，直接以 `min + 0.001` / `max - 0.001` 的等价边界计算 `Mth.floor/Mth.ceil` 方块范围；
+  - 把方块范围换算为去重后的 chunk 范围（`x>>4` / `(z>>4)`）与 section 索引范围（`(y>>4) - level.getMinSection()`），每个 chunk 只 `getChunkForCollisions` 一次、每个 section 只检查一次 `hasOnlyAir` / `fasterai$hasFluid()`；出界 section 按原逻辑跳过；y 范围为空时仍按原逻辑检查所涉 chunk 是否为已加载 `LevelChunk`。
+  - 语义与原逐方块检查完全等价（同一组 section 的并集），全无流体时仍跳过原版流体扫描，含流体或非 `LevelChunk` getter 时保守回退原版。
+- **实测**（20 s spark，1000 僵尸 + 50 村民，16 线程全开，新世界，perf 12~13 ms/tick）：
+  - 优化前（`round13_arena_ON.sparkprofile`）：`Entity.handler$...skipFluidScanWhenDry` 自耗时 **145 ms**（0.73% wall）。
+  - 优化后（`round15_arena_ON.sparkprofile`）：**115 ms**（0.58% wall，active 占比约 2.1%），**约 −21% wall / −24% active**；`submitted=16844, path=16597, workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
+  - 优化后主要热点：`BlockCollisions.computeNext` 490 ms（2.45% wall）、`EntitySection.fasterai$tryQueryIndexed` 350 ms（1.75%）、`BlockGetter.lambda$clip$2` 165 ms（0.83%）、`WrappedGoal.canContinueToUse` 145 ms（0.73%）、`VoxelShape.get` 130 ms（0.65%）、`PathNavigation.tick` 120 ms（0.60%）。
+- **产物**：`_test/round15_result.md`、`_test/round15_arena_ON.sparkprofile`、`_test/round15_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 164962 字节（sha256 `e599c41d...6bb745`）已同步到整合包 `mods/`。
 
 ---
 
