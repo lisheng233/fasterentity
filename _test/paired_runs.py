@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Paired within-launch A/B: FasterAI OFF vs ON, without and with Radium.
+"""Paired within-launch A/B: FasterEntity OFF vs ON, without and with Radium.
 
-Launch 1: FasterAI only          states: OFF_1, ON_1, OFF_2, ON_2
-Launch 2: FasterAI + Radium      states: R_OFF_1, R_ON_1, R_OFF_2, R_ON_2
+Launch 1: FasterEntity only          states: OFF_1, ON_1, OFF_2, ON_2
+Launch 2: FasterEntity + Radium      states: R_OFF_1, R_ON_1, R_OFF_2, R_ON_2
 Same JVM/launch for each pair, 260-tick warmup, 5 samples x 2.5s per trial.
 """
 import json
@@ -56,16 +56,16 @@ def launch(session, radium, states):
 
 def main():
     launch("PAIR_FA_ONLY", False, [
-        ("FA_OFF_1", False, "FasterAI off (vanilla)"),
-        ("FA_ON_1", True, "FasterAI 16T on"),
-        ("FA_OFF_2", False, "FasterAI off (vanilla)"),
-        ("FA_ON_2", True, "FasterAI 16T on"),
+        ("FA_OFF_1", False, "FasterEntity off (vanilla)"),
+        ("FA_ON_1", True, "FasterEntity 16T on"),
+        ("FA_OFF_2", False, "FasterEntity off (vanilla)"),
+        ("FA_ON_2", True, "FasterEntity 16T on"),
     ])
     launch("PAIR_FA_RADIUM", True, [
-        ("R_OFF_1", False, "Radium only (FasterAI off)"),
-        ("R_ON_1", True, "Radium + FasterAI 16T"),
-        ("R_OFF_2", False, "Radium only (FasterAI off)"),
-        ("R_ON_2", True, "Radium + FasterAI 16T"),
+        ("R_OFF_1", False, "Radium only (FasterEntity off)"),
+        ("R_ON_1", True, "Radium + FasterEntity 16T"),
+        ("R_OFF_2", False, "Radium only (FasterEntity off)"),
+        ("R_ON_2", True, "Radium + FasterEntity 16T"),
     ])
     print("\n=== PAIRED RUNS COMPLETE ===", flush=True)
 

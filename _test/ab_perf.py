@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A/B tick-time measurement for FasterAI on a live dev server.
+"""A/B tick-time measurement for FasterEntity on a live dev server.
 
 Requires a stress scenario already spawned (zombies chasing resistant villagers).
-Toggles features at runtime with /fasterai toggle and samples /fasterai perf.
+Toggles features at runtime with /fasterentity toggle and samples /fasterentity perf.
 """
 import os
 import re
@@ -12,7 +12,7 @@ import time
 
 HOST = os.environ.get("RCON_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RCON_PORT", "25576"))
-PASS = os.environ.get("RCON_PASS", "fasterai")
+PASS = os.environ.get("RCON_PASS", "fasterentity")
 
 
 class Rcon:
@@ -62,18 +62,18 @@ def parse_int(pattern, text):
 def set_phase(rc, name, commands):
     for c in commands:
         rc.cmd(c)
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
     time.sleep(7.0)
     avgs, p50s, p95s, maxs = [], [], [], []
     for _ in range(4):
         time.sleep(1.3)
-        vals = parse_perf(rc.cmd("fasterai perf"))
+        vals = parse_perf(rc.cmd("fasterentity perf"))
         if vals:
             avgs.append(vals[0])
             p50s.append(vals[1])
             p95s.append(vals[2])
             maxs.append(vals[3])
-    status = rc.cmd("fasterai status")
+    status = rc.cmd("fasterentity status")
     submitted = parse_int(r"submitted=(\d+)", status)
     path = parse_int(r"path=(\d+)", status)
     nulls = parse_int(r" null=(\d+)", status)
@@ -89,18 +89,18 @@ def set_phase(rc, name, commands):
 def main():
     rc = Rcon()
     print("phase              avg tick (4 samples)                         | async/path stats in ~12s")
-    set_phase(rc, "ALL_ON", ["fasterai resetflags"])
-    set_phase(rc, "ASYNC_OFF", ["fasterai resetflags", "fasterai toggle async false"])
-    set_phase(rc, "ALL_ON_2", ["fasterai resetflags"])
-    set_phase(rc, "GOAL_OFF", ["fasterai resetflags", "fasterai toggle goal false"])
-    set_phase(rc, "ALL_ON_3", ["fasterai resetflags"])
-    set_phase(rc, "LOS_1(no cache)", ["fasterai resetflags", "fasterai toggle los 1"])
-    set_phase(rc, "ALL_ON_4", ["fasterai resetflags"])
-    set_phase(rc, "BRAIN_OFF", ["fasterai resetflags", "fasterai toggle brain false"])
-    set_phase(rc, "ALL_OFF", ["fasterai resetflags", "fasterai toggle async false",
-                              "fasterai toggle goal false", "fasterai toggle brain false",
-                              "fasterai toggle los 1"])
-    set_phase(rc, "ALL_ON_5", ["fasterai resetflags"])
+    set_phase(rc, "ALL_ON", ["fasterentity resetflags"])
+    set_phase(rc, "ASYNC_OFF", ["fasterentity resetflags", "fasterentity toggle async false"])
+    set_phase(rc, "ALL_ON_2", ["fasterentity resetflags"])
+    set_phase(rc, "GOAL_OFF", ["fasterentity resetflags", "fasterentity toggle goal false"])
+    set_phase(rc, "ALL_ON_3", ["fasterentity resetflags"])
+    set_phase(rc, "LOS_1(no cache)", ["fasterentity resetflags", "fasterentity toggle los 1"])
+    set_phase(rc, "ALL_ON_4", ["fasterentity resetflags"])
+    set_phase(rc, "BRAIN_OFF", ["fasterentity resetflags", "fasterentity toggle brain false"])
+    set_phase(rc, "ALL_OFF", ["fasterentity resetflags", "fasterentity toggle async false",
+                              "fasterentity toggle goal false", "fasterentity toggle brain false",
+                              "fasterentity toggle los 1"])
+    set_phase(rc, "ALL_ON_5", ["fasterentity resetflags"])
     rc.sock.close()
 
 

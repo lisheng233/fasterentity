@@ -1,10 +1,10 @@
-# FasterAI 1.1.0 Brain 优化与 spark 测试记录
+# FasterEntity 1.1.0 Brain 优化与 spark 测试记录
 
-测试目标：只加载 **FasterAI + spark**（独立 Forge 1.20.1-47.3.0 生产服务器），用 spark 采样定位服务器线程热点，验证 Brain 类优化效果；同时用 `/fasterai toggle` 做同场 A/B。
+测试目标：只加载 **FasterEntity + spark**（独立 Forge 1.20.1-47.3.0 生产服务器），用 spark 采样定位服务器线程热点，验证 Brain 类优化效果；同时用 `/fasterentity toggle` 做同场 A/B。
 
 ## 1. 测试环境与方法
 
-- **服务端**：独立 Forge `1.20.1-47.3.0` 生产服务器（`prod-test/`），`mods/` 仅 `fasterai-1.1.0.jar` + `spark-1.10.53-forge.jar`（spark 仅作分析工具）。
+- **服务端**：独立 Forge `1.20.1-47.3.0` 生产服务器（`prod-test/`），`mods/` 仅 `fasterentity-1.1.0.jar` + `spark-1.10.53-forge.jar`（spark 仅作分析工具）。
 - **世界**：超平坦仅一层基岩（`y=-64`）、禁用结构、禁自然刷怪；48×48 石砖围墙围场（`stress` datapack，见 `arena_layout.py` / `stress_48x48.py`），`doMobSpawning=false`、`maxEntityCramming=0`、`time 18000`、无玩家在线。
 - **场景**：
   - `stress:spawn_brain_calm`：1000 只村民（Brain 生物，无僵尸）；
@@ -14,7 +14,7 @@
 - **工具**：
   - spark 内置 Java 引擎（Windows 不支持 async-profiler）：`spark profiler start --interval 5 --thread *`，采集约 36 s，`spark profiler stop --save-to-file`；
   - 采样分析：`../_tools/spark/SparkAnalyzer3`、`SparkDeep`、`SparkQuery`、`SparkChain`，用 `_test/map_spark.py`（`build/createMcpToSrg/output.tsrg`）把 SRG 名映射为 Mojmap 名；
-  - MSPT/TPS 以 `/fasterai perf`（最近 100 tick 滚动窗口）为准，百分比为 spark 服务器线程采样占比。
+  - MSPT/TPS 以 `/fasterentity perf`（最近 100 tick 滚动窗口）为准，百分比为 spark 服务器线程采样占比。
 - **注意**：spark 内置 Java 采样与宿主机负载会带来噪声（±20% 以上偶发）；绝对 MSPT 以**同 JVM 内交替切换开关**的对照为主。`Unsafe.park` 在服务器线程的占比是服务器跑满 20 TPS 后的空闲等待，不是开销。
 - 原始/映射后的 spark 文本见 `_test/raw_profile-*.txt`、`_test/mapped_profile-*.txt`；代表性 profile 文件见 `_test/spark_profiles/`。
 
@@ -93,7 +93,7 @@
 | `Brain.tickSensors`（incl） | 14.07%（5065 ms） | 其中 `NearestLivingEntitySensor` 10.10%（3635 ms）、排序 5.72% |
 | `PoiManager`（incl） | 0.51%（205 ms） | 旧版为最大热点之一 |
 
-- 最终 build 在 calm 场景的 spark 采集期间 `/fasterai perf`：avg≈30.9 ms、p50≈29.8 ms、p95≈47.5 ms、TPS=20.0；请求 `submitted=7826`、`consumedExact=7820`、`brainMob=0`、`workerErrors=0`、`avgSnapshot=64.2 µs`、`avgCompute=870.2 µs`、`avgSections=64.0`。
+- 最终 build 在 calm 场景的 spark 采集期间 `/fasterentity perf`：avg≈30.9 ms、p50≈29.8 ms、p95≈47.5 ms、TPS=20.0；请求 `submitted=7826`、`consumedExact=7820`、`brainMob=0`、`workerErrors=0`、`avgSnapshot=64.2 µs`、`avgCompute=870.2 µs`、`avgSections=64.0`。
 - 同一运行实例内切换开关 A/B（2 轮 × 9 s；宿主机噪声较大，样本仅供参考）：
 
 | 模式 | avg MSPT | 相对 ON |
@@ -117,7 +117,7 @@
 | `data=false` | 37.44 ms（35.38 / 39.49） | +4.1% | 关闭 SynchedEntityData 无锁读取 |
 
 - 说明：`lookup` 与 `data` 的当前增量较小，是因为 `brain=false` / 异步寻路把原来占大头的实体数据读取与扫描降下来后，这两项在整体中的绝对占比变小；spark 基线 profile 中它们曾分别对应约 7%~11% 的包装迭代器/读写锁热点。
-- Hostile 场景最终 build 的 `/fasterai verify 300` 校验：`checked=288`、**`mismatches=0`**、`workerErrors=0`、`brainMob=0`、`radius=0`，证明 Brain `MoveToTargetSink` 异步路径与原版逐节点一致。
+- Hostile 场景最终 build 的 `/fasterentity verify 300` 校验：`checked=288`、**`mismatches=0`**、`workerErrors=0`、`brainMob=0`、`radius=0`，证明 Brain `MoveToTargetSink` 异步路径与原版逐节点一致。
 
 ## 6. 原始 48×48 场景（1000 僵尸 + 50 村民）
 
@@ -127,22 +127,22 @@
 
 ## 7. 正确性 / 稳定性检查
 
-1. **异步寻路逐节点校验**：hostile 最终 build `/fasterai verify 300` → `checked=288, mismatches=0`（覆盖村民 `MoveToTargetSink` 异步请求与僵尸请求）；`/fasterai status` 中 `workerErrors=0`、`null=0`、`radius=0`、`brainMob=0`。
+1. **异步寻路逐节点校验**：hostile 最终 build `/fasterentity verify 300` → `checked=288, mismatches=0`（覆盖村民 `MoveToTargetSink` 异步请求与僵尸请求）；`/fasterentity status` 中 `workerErrors=0`、`null=0`、`radius=0`、`brainMob=0`。
 2. **POI 快速路径功能测试**：清空实体后放置堆肥桶，测试村民能发现并认领职业点（出现 `potential_job_site` / `job_site`，随后变为 Farmer）；堆肥桶票数有限，5 只村民中只有 1 只认领成功，其余按原版进入重试（早先记录写成“5 只全部获得”有误：当时多次 `limit=1` 查询返回的是同一只村民）。
 3. **实体数量稳定**：每轮开始/结束均为 1000 村民（calm）或 1000 村民 + 50 僵尸（hostile）或 1000 僵尸 + 50 村民（原始场景）。
-4. **日志**：仅 FasterAI + spark 的生产服启动/运行无 Mixin 注入失败、无运行时异常；spark 仅通过 `spark profiler start/stop --save-to-file` 使用，profile 写入 `prod-test/config/spark/`。
+4. **日志**：仅 FasterEntity + spark 的生产服启动/运行无 Mixin 注入失败、无运行时异常；spark 仅通过 `spark profiler start/stop --save-to-file` 使用，profile 写入 `prod-test/config/spark/`。
 
 ## 8. 复现
 
 ```powershell
 # 1) 构建并部署
 ./gradlew build
-copy build\libs\fasterai-1.1.0.jar prod-test\mods\
-# 2) 生产服（mods 仅 fasterai + spark）启动后，通过 RCON 127.0.0.1:25576：
+copy build\libs\fasterentity-1.1.0.jar prod-test\mods\
+# 2) 生产服（mods 仅 fasterentity + spark）启动后，通过 RCON 127.0.0.1:25576：
 #    function stress:spawn_brain_calm / stress:spawn_brain / stress:spawn_all
 #    spark profiler start --interval 5 --thread *
 #    （约 36 s 后）spark profiler stop --save-to-file
-#    fasterai perf / fasterai status / fasterai verify 300
+#    fasterentity perf / fasterentity status / fasterentity verify 300
 # 3) 分析 profile（需要 spark-1.10.53-forge.jar 在 classpath 上；SparkAnalyzer3/SparkDeep/SparkQuery 位于 ../_tools/spark）
 java -cp "../_tools/spark;_test/_mods/spark-1.10.53-forge.jar" SparkAnalyzer3 <profile.sparkprofile> 45
 python _test/map_spark.py raw.txt mapped.txt
@@ -153,7 +153,7 @@ python _test/map_spark.py raw.txt mapped.txt
 
 ## 9. 第二轮优化（包名改为 `com.lisheng.fasterentity`）
 
-- **包名/构建**：Java 包由 `com.lisheng.fasterai` 改为 `com.lisheng.fasterentity`（主类/命令保持 `FasterAi`/`/fasterai`，modId 仍为 `fasterai`），`gradle.properties` 的 `mod_group_id`、mixin 配置的 `package` 已同步。
+- **包名/构建**：Java 包由 `com.lisheng.fasterentity` 改为 `com.lisheng.fasterentity`（主类/命令保持 `FasterEntity`/`/fasterentity`，modId 仍为 `fasterentity`），`gradle.properties` 的 `mod_group_id`、mixin 配置的 `package` 已同步。
 - **新增优化**：
   - `BrainMixin`：按活动建立分组下标索引，`startEachNonRunningBehavior` 只遍历激活活动分组；多活动按分组下标升序归并保持原版顺序。
   - `EntityDistanceSorter`：小段插入排序 + 自底向上迭代归并 + 双数组乒乓交替（复用线程本地暂存）。
@@ -164,7 +164,7 @@ python _test/map_spark.py raw.txt mapped.txt
   - `07_round2_hostile.sparkprofile`（12:38:26）与 `08_round2_calm.sparkprofile`（12:41:21）；另有 `09_round2_hostile_pretracking.sparkprofile`（仅缺 tracking 优化时）。
   - 对比 5.6 最终 profile：`ServerEntity.sendDirtyEntityData` 4.11% + `sendChanges` 1.81% → **0%（未进前列）**；`EntityDistanceSorter` hostile 3.74%（1505 ms）→ 2.39% + insertionSort 0.84%（1310 ms），calm 5.06% → 1.99%（680 ms）；`LevelChunk.getBlockState` 在 BlockCollisions 路径消失；`EntitySection` typed 路径因省去 `tryCast` 仍约 4.45%（1805 ms，与 3.58%/1440 ms 同量级，宿主/内联波动）。
   - 同实例开关 A/B（9 s/轮 × 2）：hostile `tracking=true` 38.78 ms vs `tracking=false` 46.33 ms（约 −16%）；`collision=true` 38.83 vs `collision=false` 39.75 ms（−2.3%）；calm 全开 43.99 ms vs `lookup=false` 47.13（+7.1%）、`collision=false` 46.35（+5.4%）、`brain=false` 69.30（+57.5%）、`tracking=false` 42.13（噪声内）。
-- **验证**：最终 build 在 hostile 场景 `/fasterai verify 300` → `checked=298, mismatches=0`，`workerErrors=0`、`brainMob=0`、`radius=0`，实体始终 1000 村民 + 50 僵尸；POI 功能测试全开与 `brain=false` 均能认领堆肥桶职业点（1/5 因票数限制成功，其余按原版重试）；日志无 Mixin/运行时异常；原始 48×48 场景全开约 28–31 ms、TPS 20.0。
+- **验证**：最终 build 在 hostile 场景 `/fasterentity verify 300` → `checked=298, mismatches=0`，`workerErrors=0`、`brainMob=0`、`radius=0`，实体始终 1000 村民 + 50 僵尸；POI 功能测试全开与 `brain=false` 均能认领堆肥桶职业点（1/5 因票数限制成功，其余按原版重试）；日志无 Mixin/运行时异常；原始 48×48 场景全开约 28–31 ms、TPS 20.0。
 - **说明**：宿主机负载波动很大（同一场景跨时段可差 30%+），跨 profile 的百分比只作热点迁移参考，增删效果以同实例交替切换为准。
 
 
@@ -174,8 +174,8 @@ python _test/map_spark.py raw.txt mapped.txt
   - 区块段 16³ 内部 4×4×4 个 4 格网格 + 四周 1 格 padding = 6×6×6=216 桶（懒分配 `Object[216]`，非空子格才建 `ArrayList`）；
   - `EntitySection.add/remove` 增删索引；`Entity.setBoundingBox` TAIL 更新（先比对打包的局部子格范围，未跨子格直接返回）；
   - 超出 padding 的超大实体进 `oversized` 列表每次顺序检查；小范围查询（≤32 子格）扫桶 + 查询时间戳去重 + 按 `order` 插入排序还原原始顺序；大范围查询/稀疏段/`indexedCount != storage.size()` 自动回退原始列表；
-  - 诊断属性 `-Dfasterai.bpVerify=true`：每次宽相查询与 `allInstances` 顺序遍历结果逐一比对（集合/数量/顺序）。
-- **正确性**：开启 `-Dfasterai.bpVerify=true` 在 hostile + calm + 原始 48×48 场景连续运行约 50 s，日志累计 **checks > 2,800,000、mismatches = 0**（`grep '宽相索引校验不一致'` 为 0 行），实体数量全程稳定、`workerErrors=0`。
+  - 诊断属性 `-Dfasterentity.bpVerify=true`：每次宽相查询与 `allInstances` 顺序遍历结果逐一比对（集合/数量/顺序）。
+- **正确性**：开启 `-Dfasterentity.bpVerify=true` 在 hostile + calm + 原始 48×48 场景连续运行约 50 s，日志累计 **checks > 2,800,000、mismatches = 0**（`grep '宽相索引校验不一致'` 为 0 行），实体数量全程稳定、`workerErrors=0`。
 - **同实例 A/B（9 s/轮 × 2，交替测量；宿主噪声较大）**：
   - hostile：`broadphase=true` **39.86 ms**（41.35 / 38.37）vs `false` **42.53 ms**（43.15 / 41.92）≈ **−6.3%**；
   - calm：`true` **41.57 ms**（42.89 / 40.25）vs `false` **46.66 ms**（53.21 / 40.11）≈ **−10.9%**；
@@ -196,7 +196,7 @@ python _test/map_spark.py raw.txt mapped.txt
   - `EntityDistanceSorter`：稳定 LSD 基数排序（8 位 × 最多 8 趟，跳过全同字节；n≤64 插入排序，n≤16 原版排序）。微基准 n=1000：基数排序 12.7 µs/次 vs 原归并 112.7 µs/次。
 - **验证**：
   - 碰撞功能测试：flat / hill / trench / pond 上方落下的盔甲架，`collision=true` 与 `false` 最终坐标完全一致：`[24.5,-62.0,36.5]`、`[9.5,-59.0,9.5]`、`[19.5,-63.0,20.5]`、`[23.5,-63.0,22.5]`。
-  - 最终 build hostile `/fasterai verify 200` → `checked=200, mismatches=0`，`workerErrors=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无 Mixin/运行时异常。
+  - 最终 build hostile `/fasterentity verify 200` → `checked=200, mismatches=0`，`workerErrors=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无 Mixin/运行时异常。
 - **Spark profile 归一化对比（ms/s，hostile）**：
   - `updateFluid` incl：38.4 → 25.6 ms/s（−33%）；
   - `EntityDistanceSorter` incl：33.1 → 24.3 ms/s（−27%，单次微基准 8.9×）；
@@ -215,8 +215,8 @@ python _test/map_spark.py raw.txt mapped.txt
   - `ChunkMapMixin` + `ChunkMapAccessor` + `TrackedEntityMixin`：重写 `ChunkMap.tick` 实体追踪循环——按 `blockPosition` 坐标比较 section（仅跨段才分配 `SectionPos`/`updatePlayers`）、`ChunkPos.asLong` 不分配 `ChunkPos`、8 槽 tick 内 `inEntityTickingRange` 缓存。
   - `LivingEntityMixin`（`ai.fastLadderCheck`，toggle `ladder`）：`onClimbable()` 按 `tickCount + blockPosition + 碰撞箱方块范围` 缓存同 tick 结果；命中恢复 `lastClimbablePos` 副作用；未命中调用原版 `ForgeHooks.isLivingOnLadder`；旁观者走原版。
 - **验证**：
-  - `-Dfasterai.brainVerify=true`：hostile + calm + 原始 48×48 连续约 40 s，日志累计 **checks > 600,000、mismatches = 0**（无“Brain 运行位图校验不一致”日志）。
-  - 最终 build hostile `/fasterai verify 100` → `checked=100, mismatches=0`，`workerErrors=0`、`null=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无 Mixin/运行时异常。
+  - `-Dfasterentity.brainVerify=true`：hostile + calm + 原始 48×48 连续约 40 s，日志累计 **checks > 600,000、mismatches = 0**（无“Brain 运行位图校验不一致”日志）。
+  - 最终 build hostile `/fasterentity verify 100` → `checked=100, mismatches=0`，`workerErrors=0`、`null=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无 Mixin/运行时异常。
 - **Spark 对比（hostile，`11_round4_hostile` → `13_round5_hostile`，ms/s 归一化）**：
   - `SecondaryPoiSensor` 415 ms → **0（消失）**；
   - `SetN.probe`（CLIMBABLE 标签查询）815 → **325 ms/s（−60%）**；
@@ -232,15 +232,15 @@ python _test/map_spark.py raw.txt mapped.txt
 ## 13. 第六轮：行为记忆条件版本缓存、追踪同步调用跳过
 
 - **实现**：
-  - `BrainMixin`：新增 `fasterai$memoryVersion`（`setMemoryInternal` TAIL、`clearMemories` TAIL、`forgetOutdatedMemories` 过期擦除时递增），通过 `BrainDuck#fasterai$getMemoryVersion()` 暴露。
-  - `BehaviorMixin`：`Behavior#hasRequiredMemories` HEAD 按「实体身份 + 记忆版本」命中缓存直接返回，未命中/版本变化走原版并在 RETURN 记录；诊断属性 `-Dfasterai.behaviorVerify=true` 每次命中重新计算并比对。
+  - `BrainMixin`：新增 `fasterentity$memoryVersion`（`setMemoryInternal` TAIL、`clearMemories` TAIL、`forgetOutdatedMemories` 过期擦除时递增），通过 `BrainDuck#fasterentity$getMemoryVersion()` 暴露。
+  - `BehaviorMixin`：`Behavior#hasRequiredMemories` HEAD 按「实体身份 + 记忆版本」命中缓存直接返回，未命中/版本变化走原版并在 RETURN 记录；诊断属性 `-Dfasterentity.behaviorVerify=true` 每次命中重新计算并比对。
   - `ServerEntityDuck` / `TrackedEntityDuck` / `ChunkMapMixin`：追踪循环调用 `sendChanges()` 前先判断 `shouldSendChanges()`（观察者计数 >0 或 `ServerPlayer`），无观察者直接跳过调用；`inEntityTickingRange` 缓存从 8 槽扩到 16 槽。
 - **验证**：
-  - `-Dfasterai.behaviorVerify=true`：hostile + calm + 原始 48×48 连续约 40 s，日志累计 **checks > 2,000,000、mismatches = 0**（`grep '行为记忆条件缓存校验不一致'` 0 行）。
-  - 最终 build hostile `/fasterai verify 100` → `checked=99, mismatches=0`，`workerErrors=0`、`null=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无异常。
+  - `-Dfasterentity.behaviorVerify=true`：hostile + calm + 原始 48×48 连续约 40 s，日志累计 **checks > 2,000,000、mismatches = 0**（`grep '行为记忆条件缓存校验不一致'` 0 行）。
+  - 最终 build hostile `/fasterentity verify 100` → `checked=99, mismatches=0`，`workerErrors=0`、`null=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无异常。
 - **Spark 对比（hostile，`13_round5_hostile` → `14_round6_hostile`）**：
   - `Behavior.hasRequiredMemories` self：320 ms（0.93%）→ **未进前 24 项（无采样）**；
-  - `ChunkMap$TrackedEntity.fasterai$sendChanges` self：380 ms（1.11%）→ **未进前 24 项（无采样）**；
+  - `ChunkMap$TrackedEntity.fasterentity$sendChanges` self：380 ms（1.11%）→ **未进前 24 项（无采样）**；
   - Brain `startEach` handler self：2170 → **1990 ms（−8.3%）**；
   - `PureMemory.tryTrigger` 1130→1110 ms、`ChunkMap.tick` 1010→1100 ms（噪声内）。
   - 当前主要活跃热点：`BlockCollisions` 6.06%、Brain `startEach` 5.80%、`EntitySection` typed 4.97%、`tryQueryIndexed` 4.11%、`LevelReader.getChunk` 3.78%、`PureMemory.tryTrigger` 3.24%、`ChunkMap.tick` 3.21%、`ServerChunkCache.tickChunks` 1.72%、`AsyncPathManager.tryCreatePath` 1.66%、`EntityDistanceSorter.radixSort` 1.27%。
@@ -253,7 +253,7 @@ python _test/map_spark.py raw.txt mapped.txt
   - `ServerChunkCacheMixin`（`ai.fastChunkLookup`，toggle `chunk`）：主线程 `ChunkStatus.FULL` 非 null 区块的 per-gameTime `Long2ObjectOpenHashMap<ChunkAccess>` 缓存；HEAD 命中直接返回，未命中走原版并在 RETURN 缓存，gameTime 变化整表清空。
   - `EntityMixin`（`ai.fastEntityBlockCache`，toggle `blockcache`）：`getOnPos(float)` / `getBlockStateOnLegacy` / `getBlockStateOn` 的 `tickCount + BlockPos` 单条方块状态缓存。
   - `ChunkMapMixin`：16 槽 ticking 缓存槽位哈希改为 `(sx * 5 + sz) & 15`，避免小坐标区块冲突。
-- **验证**：最终 build hostile `/fasterai verify 100` → `checked=100, mismatches=0`，`workerErrors=0`、`null=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无异常。
+- **验证**：最终 build hostile `/fasterentity verify 100` → `checked=100, mismatches=0`，`workerErrors=0`、`null=0`、`brainMob=0`，1000 村民 + 50 僵尸稳定；无异常。
 - **Spark 对比（hostile，`14_round6_hostile` → `15_round7_hostile`，约 34.2 s）**：
   - `ServerChunkCache.getChunkFutureMainThread` 380 ms（1.11%）→ **未进前 24 项**；
   - `Level.getChunkForCollisions` 445 ms（1.30%）→ **未进前 24 项**；
@@ -267,12 +267,12 @@ python _test/map_spark.py raw.txt mapped.txt
 
 ## 15. v1.1.0 完整 OFF/ON 配对补测（2026-12-19）
 
-- **目的**：补齐最终 `fasterai-1.1.0.jar` 相对「全部优化开关关闭」的端到端同 JVM 配对（此前完整 OFF/ON 配对仅有 5.5 节 v1.0.0 数据）。
-- **环境**：独立 Forge 1.20.1-47.3.0 生产服务器（`prod-test/`，`mods/` 仅 `fasterai-1.1.0.jar`，无 spark）；一层基岩超平坦 48×48 围场（`stress` 数据包，由 `setup_prod_v110.py` 重建）；`asyncPathfinding.threads=16`、`maxRadius=64`，其余默认全开；无玩家在线。
+- **目的**：补齐最终 `fasterentity-1.1.0.jar` 相对「全部优化开关关闭」的端到端同 JVM 配对（此前完整 OFF/ON 配对仅有 5.5 节 v1.0.0 数据）。
+- **环境**：独立 Forge 1.20.1-47.3.0 生产服务器（`prod-test/`，`mods/` 仅 `fasterentity-1.1.0.jar`，无 spark）；一层基岩超平坦 48×48 围场（`stress` 数据包，由 `setup_prod_v110.py` 重建）；`asyncPathfinding.threads=16`、`maxRadius=64`，其余默认全开；无玩家在线。
 - **场景**：
   - `ALL` / `stress:spawn_all`：1000 僵尸 + 50 抗性 V 村民（与 v1.0.0 配对测试相同，`arena_layout.choose_spawn_cells` 种子 20261218）；
   - `BRAIN` / `stress:spawn_brain`：1000 抗性 V 村民 + 50 僵尸（打乱空格子种子 20261218）。
-- **协议**：同一 JVM 内按 ABBA 顺序 `OFF_1, ON_1, ON_2, OFF_2, OFF_3, ON_3`；每场景测量前先做 OFF/ON 各 260 tick 预热（丢弃）。每轮 260 tick 预热后每 2.5 s 采样一次 `/fasterai perf`，共 5 次（100 tick 滚动窗口）。`OFF` 关闭全部 13 个优化开关（`async/brainMoveTo/goal/brain/data/lookup/broadphase/chunk/blockcache/collision/fluid/ladder/tracking`，`los=1`）；`ON` = `fasterai resetflags`（配置全开 + 16 线程）。每轮开始/结束均为 1050 只生物存活，13 个开关状态逐轮校验一致，`workerErrors=0`、`null=0`、`brainMob=0`。
+- **协议**：同一 JVM 内按 ABBA 顺序 `OFF_1, ON_1, ON_2, OFF_2, OFF_3, ON_3`；每场景测量前先做 OFF/ON 各 260 tick 预热（丢弃）。每轮 260 tick 预热后每 2.5 s 采样一次 `/fasterentity perf`，共 5 次（100 tick 滚动窗口）。`OFF` 关闭全部 13 个优化开关（`async/brainMoveTo/goal/brain/data/lookup/broadphase/chunk/blockcache/collision/fluid/ladder/tracking`，`los=1`）；`ON` = `fasterentity resetflags`（配置全开 + 16 线程）。每轮开始/结束均为 1050 只生物存活，13 个开关状态逐轮校验一致，`workerErrors=0`、`null=0`、`brainMob=0`。
 - **结果（3 对配对）**：
 
 | 场景 | ON 三轮（ms） | OFF 三轮（ms） | 平均 OFF→ON | 降低 | 加速比 | p95 OFF→ON |

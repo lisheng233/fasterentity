@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.async;
 
-import com.lisheng.fasterentity.FasterAi;
+import com.lisheng.fasterentity.FasterEntity;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import com.lisheng.fasterentity.diag.PathStats;
 import net.minecraft.world.level.pathfinder.Node;
@@ -37,7 +37,7 @@ public final class AsyncPathExecutor {
             threads, threads, 30L, TimeUnit.SECONDS,
             new LinkedBlockingQueue<>(QUEUE_CAPACITY),
             runnable -> {
-                Thread thread = new Thread(runnable, "FasterAI-Path-" + THREAD_SEQ.getAndIncrement());
+                Thread thread = new Thread(runnable, "FasterEntity-Path-" + THREAD_SEQ.getAndIncrement());
                 thread.setDaemon(true);
                 thread.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
                 return thread;
@@ -152,7 +152,7 @@ public final class AsyncPathExecutor {
     private static void logWorkerError(Throwable t) {
         long n = ERROR_LOGS.incrementAndGet();
         if (n <= 3 || n % 100 == 0) {
-            FasterAi.LOGGER.error("[fasterai] 异步寻路任务异常（累计 {} 次，本次按无路径处理并回退可重试）", n, t);
+            FasterEntity.LOGGER.error("[fasterentity] 异步寻路任务异常（累计 {} 次，本次按无路径处理并回退可重试）", n, t);
         }
     }
 

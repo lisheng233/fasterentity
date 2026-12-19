@@ -2,9 +2,9 @@
 """v1.1.0 full OFF/ON paired A/B on the standalone Forge production server.
 
 Same JVM per scenario, interleaved OFF -> ON -> OFF -> ON, 260-tick warmup,
-5 samples x 2.5 s per trial.  OFF toggles every FasterAI optimization flag off
+5 samples x 2.5 s per trial.  OFF toggles every FasterEntity optimization flag off
 (async, brainMoveTo, goal, brain, data, lookup, broadphase, chunk, blockcache,
-collision, fluid, ladder, tracking; los=1); ON = /fasterai resetflags.
+collision, fluid, ladder, tracking; los=1); ON = /fasterentity resetflags.
 
 Scenarios:
   ALL    stress:spawn_all    1000 zombies + 50 Resistance-V villagers (48x48 original arena)
@@ -21,7 +21,7 @@ sys.path.insert(0, str(BASE / "_test"))
 import prod_matrix as pm  # noqa: E402
 from stress_48x48 import parse_perf, parse_status, cleanup_entities, entity_count  # noqa: E402
 
-JAR = BASE / "build" / "libs" / "fasterai-1.1.0.jar"
+JAR = BASE / "build" / "libs" / "fasterentity-1.1.0.jar"
 OUT_TXT = BASE / "_test" / "paired_v110_result.txt"
 OUT_JSONL = BASE / "_test" / "paired_v110_results.jsonl"
 
@@ -34,11 +34,11 @@ def log(msg=""):
 
 
 def apply_mode_full(rc, fa_on):
-    rc.cmd("fasterai resetflags")
-    rc.cmd("fasterai toggle los 1")
+    rc.cmd("fasterentity resetflags")
+    rc.cmd("fasterentity toggle los 1")
     if not fa_on:
         for flag in OFF_TOGGLES:
-            rc.cmd(f"fasterai toggle {flag} false")
+            rc.cmd(f"fasterentity toggle {flag} false")
 
 
 def check_flags(flags, fa_on):
@@ -58,12 +58,12 @@ def check_flags(flags, fa_on):
 
 def run_trial(rc, scenario, tag, fa_on, desc, spawn_fn, expect_z, expect_v, samples, interval, warmup_ticks):
     label = f"{scenario}_{tag}"
-    log(f"\n=== [{label}] {desc} (fasterai_on={fa_on}) ===")
+    log(f"\n=== [{label}] {desc} (fasterentity_on={fa_on}) ===")
     apply_mode_full(rc, fa_on)
     rc.cmd("time set 18000")
     if not cleanup_entities(rc):
         log(f"  WARN [{label}]: old entities remain after kill")
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
 
     t0 = time.monotonic()
     resp = rc.cmd(f"function {spawn_fn}")
@@ -75,13 +75,13 @@ def run_trial(rc, scenario, tag, fa_on, desc, spawn_fn, expect_z, expect_v, samp
     if nz != expect_z or nv != expect_v:
         log(f"  WARN [{label}]: expected zombies={expect_z} villagers={expect_v}")
 
-    first = parse_perf(rc.cmd("fasterai perf"))
+    first = parse_perf(rc.cmd("fasterentity perf"))
     start_tick = first["tick"] if first else 0
     warm_start = time.monotonic()
     perf = first
     while True:
         time.sleep(1.0)
-        perf = parse_perf(rc.cmd("fasterai perf"))
+        perf = parse_perf(rc.cmd("fasterentity perf"))
         if perf and perf["tick"] - start_tick >= warmup_ticks:
             break
         if time.monotonic() - warm_start > 180.0:
@@ -90,7 +90,7 @@ def run_trial(rc, scenario, tag, fa_on, desc, spawn_fn, expect_z, expect_v, samp
     log(f"  [{label}] warmup {perf['tick'] - start_tick} ticks in {time.monotonic() - warm_start:.1f}s; "
         f"mid perf avg={perf['avg']:.2f} p95={perf['p95']:.2f}")
 
-    mid_status = parse_status(rc.cmd("fasterai status"))
+    mid_status = parse_status(rc.cmd("fasterentity status"))
     ok_flags, flags_msg = check_flags(mid_status.get("flags"), fa_on)
     log(f"  [{label}] mid flags=[{mid_status.get('flags')}] ({flags_msg}) pool={mid_status.get('poolThreads')} "
         f"configured={mid_status.get('configured')} active={mid_status.get('active')} inFlight={mid_status.get('inFlight')}")
@@ -101,13 +101,13 @@ def run_trial(rc, scenario, tag, fa_on, desc, spawn_fn, expect_z, expect_v, samp
     for i in range(samples):
         time.sleep(interval)
         ts = time.monotonic()
-        p = parse_perf(rc.cmd("fasterai perf"))
+        p = parse_perf(rc.cmd("fasterentity perf"))
         samples_out.append((ts, p))
         if p:
             log(f"    [{label}] s{i+1}: tick={p['tick']} avg={p['avg']:.2f} p50={p['p50']:.2f} "
                 f"p95={p['p95']:.2f} max={p['max']:.2f} ms")
 
-    end_status = parse_status(rc.cmd("fasterai status"))
+    end_status = parse_status(rc.cmd("fasterentity status"))
     nz_end = entity_count(rc, "@e[type=zombie]")
     nv_end = entity_count(rc, "@e[type=villager]")
 
@@ -121,7 +121,7 @@ def run_trial(rc, scenario, tag, fa_on, desc, spawn_fn, expect_z, expect_v, samp
     max_mspt = max((p["max"] for _, p in valid), default=0.0)
 
     rec = {
-        "scenario": scenario, "label": label, "tag": tag, "description": desc, "fasterai_on": fa_on,
+        "scenario": scenario, "label": label, "tag": tag, "description": desc, "fasterentity_on": fa_on,
         "spawn": spawn_fn, "flags_ok": ok_flags, "flags_msg": flags_msg,
         "avg": round(avg_mspt, 2), "p50": round(p50_mspt, 2), "p95": round(p95_mspt, 2),
         "max": round(max_mspt, 2), "real_tps": round(tps_wall, 2),
@@ -157,23 +157,23 @@ def run_trial(rc, scenario, tag, fa_on, desc, spawn_fn, expect_z, expect_v, samp
 def prewarm(rc, scenario, tag, fa_on, spawn_fn, expect_z, expect_v, warmup_ticks):
     """Spawn the scenario, run warm-up ticks, then discard; not a measured trial."""
     label = f"{scenario}_{tag}"
-    log(f"\n=== [{label}] prewarm (fasterai_on={fa_on}) ===")
+    log(f"\n=== [{label}] prewarm (fasterentity_on={fa_on}) ===")
     apply_mode_full(rc, fa_on)
     rc.cmd("time set 18000")
     if not cleanup_entities(rc):
         log(f"  WARN [{label}]: old entities remain after kill")
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
     rc.cmd(f"function {spawn_fn}")
     time.sleep(0.6)
     nz = entity_count(rc, "@e[type=zombie]")
     nv = entity_count(rc, "@e[type=villager]")
-    first = parse_perf(rc.cmd("fasterai perf"))
+    first = parse_perf(rc.cmd("fasterentity perf"))
     start_tick = first["tick"] if first else 0
     warm_start = time.monotonic()
     perf = first
     while True:
         time.sleep(1.0)
-        perf = parse_perf(rc.cmd("fasterai perf"))
+        perf = parse_perf(rc.cmd("fasterentity perf"))
         if perf and perf["tick"] - start_tick >= warmup_ticks:
             break
         if time.monotonic() - warm_start > 180.0:
@@ -184,8 +184,8 @@ def prewarm(rc, scenario, tag, fa_on, spawn_fn, expect_z, expect_v, warmup_ticks
 
 
 def summarize(scenario, recs):
-    on = [r for r in recs if r["fasterai_on"]]
-    off = [r for r in recs if not r["fasterai_on"]]
+    on = [r for r in recs if r["fasterentity_on"]]
+    off = [r for r in recs if not r["fasterentity_on"]]
     by_tag = {r["tag"]: r for r in recs}
     lines = [f"\n=== SUMMARY {scenario} ({len(on)} ON / {len(off)} OFF trials) ==="]
     pair_lines = []
@@ -226,11 +226,11 @@ def main():
         if p.exists():
             p.unlink()
     with open(OUT_TXT, "w", encoding="utf-8") as f:
-        f.write(f"# FasterAI v1.1.0 full OFF/ON paired A/B — {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        f.write(f"# FasterEntity v1.1.0 full OFF/ON paired A/B — {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
         f.write("# OFF = all optimization flags false, los=1; ON = resetflags (config: threads=16, all on, maxRadius=64)\n")
         f.write("# per scenario: OFF_PRE + ON_PRE prewarm (discarded), then 3 pairs in ABBA order OFF_1,ON_1,ON_2,OFF_2,OFF_3,ON_3; 260-tick warmup, 5 samples x 2.5s per trial\n")
 
-    pm.MODS["fasterai"] = JAR
+    pm.MODS["fasterentity"] = JAR
     pm.set_mods(False, None)
     log(f"starting production server with mods: {[p.name for p in (pm.PROD / 'mods').glob('*.jar')]}")
     proc, log_f, log_path, ok, res = pm.start_server("PAIR_V110")
@@ -254,7 +254,7 @@ def main():
             log("trying datapack enable file/stress ...")
             log(rc.cmd('datapack enable "file/stress"').strip()[:200])
             pm.setup_world(rc)
-        st = parse_status(rc.cmd("fasterai status"))
+        st = parse_status(rc.cmd("fasterentity status"))
         log(f"initial flags=[{st.get('flags')}] configured={st.get('configured')} pool={st.get('poolThreads')}")
 
         scenarios = [

@@ -46,7 +46,7 @@ CLIENT_ONLY = {
     "xaeroworldmap-forge-1.20.1-1.47.0.jar",
 }
 
-FASTERAI_TOML = """# FasterAI test config: 16 worker threads, all optimizations on, maxRadius=64.
+FASTERAI_TOML = """# FasterEntity test config: 16 worker threads, all optimizations on, maxRadius=64.
 [general]
 \tlogStartupStatus = true
 
@@ -100,7 +100,7 @@ def main():
             print("copied", name)
 
     (SRV / "config").mkdir(exist_ok=True)
-    (SRV / "config" / "fasterai-common.toml").write_text(FASTERAI_TOML, encoding="utf-8", newline="\n")
+    (SRV / "config" / "fasterentity-common.toml").write_text(FASTERAI_TOML, encoding="utf-8", newline="\n")
     ftb = SRV / "config" / "ftbbackups2.json"
     if ftb.exists():
         t = ftb.read_text(encoding="utf-8")
@@ -128,7 +128,7 @@ def main():
         "level-seed": "12345",
         "enable-rcon": "true",
         "rcon.port": "25576",
-        "rcon.password": "fasterai",
+        "rcon.password": "fasterentity",
         "online-mode": "false",
         "max-tick-time": "-1",
         "function-permission-level": "4",
@@ -142,7 +142,7 @@ def main():
         "level-type": r"minecraft\:flat",
         "generator-settings": r'{"layers"\:[{"block"\:"minecraft\:bedrock","height"\:1}],"biome"\:"minecraft\:plains"}',
         "server-port": "25566",
-        "motd": "FasterAI huizai sect test",
+        "motd": "FasterEntity huizai sect test",
     }
     for line in props:
         if "=" in line and not line.startswith("#"):

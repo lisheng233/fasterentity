@@ -59,9 +59,9 @@ public final class AiBench {
 
         PathNavigation nav = mob.getNavigation();
         PathNavigationDuck duck = (PathNavigationDuck) (Object) nav;
-        PathFinder vanillaFinder = duck.fasterai$getPathFinder();
-        WalkNodeEvaluator vanillaEvaluator = (WalkNodeEvaluator) duck.fasterai$getNodeEvaluator();
-        int maxVisitedNodes = ((PathFinderAccessor) vanillaFinder).fasterai$maxVisitedNodes();
+        PathFinder vanillaFinder = duck.fasterentity$getPathFinder();
+        WalkNodeEvaluator vanillaEvaluator = (WalkNodeEvaluator) duck.fasterentity$getNodeEvaluator();
+        int maxVisitedNodes = ((PathFinderAccessor) vanillaFinder).fasterentity$maxVisitedNodes();
 
         BlockPos center = mob.blockPosition();
         int r = SEARCH_RADIUS;
@@ -166,18 +166,18 @@ public final class AiBench {
         double fastMicros = (double) fastNanos / (double) iters / 1000.0D;
         double speedup = fastMicros <= 0.0D ? 0.0D : vanillaMicros / fastMicros;
 
-        out.add("=== FasterAI 寻路基准（同快照 A/B）===");
+        out.add("=== FasterEntity 寻路基准（同快照 A/B）===");
         out.add("生物: " + mob.getType().toShortString() + " @ " + center.getX() + "," + center.getY() + "," + center.getZ()
             + " | 目标数=" + targets.size() + " | 迭代=" + iters + " | maxVisitedNodes=" + maxVisitedNodes);
         out.add(String.format(Locale.ROOT, "原版 PathFinder+%s : %.2f us/次", profile.flying ? "FlyNodeEvaluator" : "WalkNodeEvaluator", vanillaMicros));
-        out.add(String.format(Locale.ROOT, "FasterAI FastPathFinder+Snapshot : %.2f us/次", fastMicros));
+        out.add(String.format(Locale.ROOT, "FasterEntity FastPathFinder+Snapshot : %.2f us/次", fastMicros));
         out.add(String.format(Locale.ROOT, "纯计算加速比: %.2fx | 快照捕获(主线程): %.1f us/次 (%d 个区块段)",
             speedup, snapshotMicros, snapshot.copiedSections()));
         out.add("输出一致性: " + (mismatches == 0 ? "全部逐节点一致 (" + iters + "/" + iters + ")"
             : mismatches + "/" + iters + " 次不一致，首个: " + firstMismatch));
         out.add(String.format(Locale.ROOT, "有效路径 %d/%d 次，平均节点数 %.1f", nonNull, iters,
             nonNull == 0 ? 0.0D : (double) totalNodes / (double) nonNull));
-        out.add("提示：纯计算加速比不含主线程快照成本；真实负载请看 /fasterai status 的 avgSnapshot/avgCompute。");
+        out.add("提示：纯计算加速比不含主线程快照成本；真实负载请看 /fasterentity status 的 avgSnapshot/avgCompute。");
         return out;
     }
 
@@ -213,12 +213,12 @@ public final class AiBench {
             return false;
         }
         PathNavigationDuck duck = (PathNavigationDuck) (Object) nav;
-        if (duck.fasterai$getPathFinder().getClass() != PathFinder.class
+        if (duck.fasterentity$getPathFinder().getClass() != PathFinder.class
             || (nav.getNodeEvaluator().getClass() != WalkNodeEvaluator.class
                 && nav.getNodeEvaluator().getClass() != FlyNodeEvaluator.class)) {
             return false;
         }
         Brain<?> brain = mob.getBrain();
-        return brain == null || !((BrainDuck) (Object) brain).fasterai$hasAiBehaviorTable();
+        return brain == null || !((BrainDuck) (Object) brain).fasterentity$hasAiBehaviorTable();
     }
 }

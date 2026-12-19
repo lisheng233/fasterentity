@@ -5,7 +5,7 @@ import com.lisheng.fasterentity.ai.EntityBroadphaseState;
 /** 由 {@code EntityMixin} 实现：访问实体在宽相索引中的状态。 */
 public interface EntityIndexDuck {
 
-    EntityBroadphaseState fasterai$bpGetState();
+    EntityBroadphaseState fasterentity$bpGetState();
 
-    EntityBroadphaseState fasterai$bpGetOrCreateState();
+    EntityBroadphaseState fasterentity$bpGetOrCreateState();
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Multi-toggle A/B on a running production server (FasterAI only + spark).
+"""Multi-toggle A/B on a running production server (FasterEntity only + spark).
 
 Usage: python toggles_ab.py <spawn_function> <mode,mode,...> [samples] [interval]
 Modes: ON (resetflags), BRAIN_OFF, BRAINMOVE_OFF, DATA_OFF, LOOKUP_OFF, BOTH_OFF, GOAL_OFF, ASYNC_OFF
@@ -15,19 +15,19 @@ from stress_48x48 import Rcon, parse_perf, parse_status, cleanup_entities, entit
 
 
 def apply_mode(rc, mode):
-    rc.cmd("fasterai resetflags")
+    rc.cmd("fasterentity resetflags")
     if mode in ("BRAIN_OFF", "BOTH_OFF"):
-        rc.cmd("fasterai toggle brain false")
+        rc.cmd("fasterentity toggle brain false")
     if mode in ("DATA_OFF", "BOTH_OFF"):
-        rc.cmd("fasterai toggle data false")
+        rc.cmd("fasterentity toggle data false")
     if mode == "BRAINMOVE_OFF":
-        rc.cmd("fasterai toggle brainMoveTo false")
+        rc.cmd("fasterentity toggle brainMoveTo false")
     if mode == "LOOKUP_OFF":
-        rc.cmd("fasterai toggle lookup false")
+        rc.cmd("fasterentity toggle lookup false")
     if mode == "GOAL_OFF":
-        rc.cmd("fasterai toggle goal false")
+        rc.cmd("fasterentity toggle goal false")
     if mode == "ASYNC_OFF":
-        rc.cmd("fasterai toggle async false")
+        rc.cmd("fasterentity toggle async false")
 
 
 def main():
@@ -49,20 +49,20 @@ def main():
         rc.cmd("time set 18000")
         if not cleanup_entities(rc):
             print("  WARN old entities remain", flush=True)
-        rc.cmd("fasterai stats reset")
+        rc.cmd("fasterentity stats reset")
         resp = rc.cmd(f"function {spawn_fn}")
         time.sleep(0.6)
         nz = entity_count(rc, "@e[type=zombie]")
         nv = entity_count(rc, "@e[type=villager]")
         print(f"  spawned zombies={nz} villagers={nv} ({resp.strip()[:45]})", flush=True)
 
-        first = parse_perf(rc.cmd("fasterai perf"))
+        first = parse_perf(rc.cmd("fasterentity perf"))
         start_tick = first["tick"] if first else 0
         warm_start = time.monotonic()
         perf = first
         while True:
             time.sleep(1.0)
-            perf = parse_perf(rc.cmd("fasterai perf"))
+            perf = parse_perf(rc.cmd("fasterentity perf"))
             if perf and perf["tick"] - start_tick >= warmup_ticks:
                 break
             if time.monotonic() - warm_start > 120.0:
@@ -74,12 +74,12 @@ def main():
         for i in range(samples):
             time.sleep(interval)
             ts = time.monotonic()
-            p = parse_perf(rc.cmd("fasterai perf"))
+            p = parse_perf(rc.cmd("fasterentity perf"))
             out.append((ts, p))
             if p:
                 print(f"    s{i+1}: tick={p['tick']} avg={p['avg']:.2f} p50={p['p50']:.2f} p95={p['p95']:.2f} max={p['max']:.2f}", flush=True)
 
-        status = parse_status(rc.cmd("fasterai status"))
+        status = parse_status(rc.cmd("fasterentity status"))
         end_z = entity_count(rc, "@e[type=zombie]")
         end_v = entity_count(rc, "@e[type=villager]")
         valid = [(t, p) for t, p in out if p]

@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.ai;
 
-import com.lisheng.fasterentity.FasterAi;
+import com.lisheng.fasterentity.FasterEntity;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -29,8 +29,8 @@ public final class EntityBroadphase {
     /** 查询 AABB 覆盖的子格数超过该值时回退原始列表顺序遍历（大范围查询如传感器用原列表更省）。 */
     public static final int QUERY_CELL_LIMIT = 32;
 
-    /** 诊断开关：-Dfasterai.bpVerify=true 时每次宽相查询都与原始 allInstances 顺序遍历结果逐一对比。 */
-    public static final boolean VERIFY = Boolean.getBoolean("fasterai.bpVerify");
+    /** 诊断开关：-Dfasterentity.bpVerify=true 时每次宽相查询都与原始 allInstances 顺序遍历结果逐一对比。 */
+    public static final boolean VERIFY = Boolean.getBoolean("fasterentity.bpVerify");
     private static final AtomicLong VERIFY_CHECKS = new AtomicLong();
     private static final AtomicLong VERIFY_MISMATCHES = new AtomicLong();
     private static final AtomicLong VERIFY_LOGS = new AtomicLong();
@@ -56,10 +56,10 @@ public final class EntityBroadphase {
         if (!ok) {
             long mismatches = VERIFY_MISMATCHES.incrementAndGet();
             if (VERIFY_LOGS.getAndIncrement() < 5L) {
-                FasterAi.LOGGER.error("[fasterai] 宽相索引校验不一致: {} (checks={}, mismatches={})", detail, checks, mismatches);
+                FasterEntity.LOGGER.error("[fasterentity] 宽相索引校验不一致: {} (checks={}, mismatches={})", detail, checks, mismatches);
             }
         } else if (checks % 200000L == 0L) {
-            FasterAi.LOGGER.info("[fasterai] 宽相索引校验中: checks={}, mismatches={}", checks, VERIFY_MISMATCHES.get());
+            FasterEntity.LOGGER.info("[fasterentity] 宽相索引校验中: checks={}, mismatches={}", checks, VERIFY_MISMATCHES.get());
         }
     }
 }

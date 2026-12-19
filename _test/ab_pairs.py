@@ -8,7 +8,7 @@ import time
 
 HOST = os.environ.get("RCON_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RCON_PORT", "25576"))
-PASS = os.environ.get("RCON_PASS", "fasterai")
+PASS = os.environ.get("RCON_PASS", "fasterentity")
 
 
 class Rcon:
@@ -50,19 +50,19 @@ def parse_int(pattern, text):
 
 
 def phase(rc, label, setup):
-    rc.cmd("fasterai resetflags")
+    rc.cmd("fasterentity resetflags")
     rc.cmd("spreadplayers 0 -60 2 40 false @e[type=zombie]")
     for c in setup:
         rc.cmd(c)
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
     time.sleep(5.0)
     samples = []
     for _ in range(3):
         time.sleep(1.2)
-        v = parse_perf(rc.cmd("fasterai perf"))
+        v = parse_perf(rc.cmd("fasterentity perf"))
         if v:
             samples.append(v)
-    status = rc.cmd("fasterai status")
+    status = rc.cmd("fasterentity status")
     avg = sum(s[0] for s in samples) / max(1, len(samples))
     p95 = sum(s[2] for s in samples) / max(1, len(samples))
     print(f"{label:14s} avg={avg:5.2f} ms p95={p95:5.2f} ms | submitted={parse_int(r'submitted=(\d+)', status):4d} "
@@ -75,16 +75,16 @@ def main():
     print("=== async pathfinding: interleaved ON/OFF ===")
     for i in range(3):
         phase(rc, f"ON_{i+1}", [])
-        phase(rc, f"OFF_{i+1}", ["fasterai toggle async false"])
+        phase(rc, f"OFF_{i+1}", ["fasterentity toggle async false"])
     print("=== goalSelector: interleaved ON/OFF (async stays on) ===")
     for i in range(2):
         phase(rc, f"GOAL_ON_{i+1}", [])
-        phase(rc, f"GOAL_OFF_{i+1}", ["fasterai toggle goal false"])
+        phase(rc, f"GOAL_OFF_{i+1}", ["fasterentity toggle goal false"])
     print("=== line-of-sight cache: interleaved 2/1 (async+goal on) ===")
     for i in range(2):
         phase(rc, f"LOS2_{i+1}", [])
-        phase(rc, f"LOS1_{i+1}", ["fasterai toggle los 1"])
-    rc.cmd("fasterai resetflags")
+        phase(rc, f"LOS1_{i+1}", ["fasterentity toggle los 1"])
+    rc.cmd("fasterentity resetflags")
     rc.sock.close()
 
 

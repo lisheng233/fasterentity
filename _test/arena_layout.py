@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic 48x48 stress arena layout for FasterAI.
+"""Deterministic 48x48 stress arena layout for FasterEntity.
 
 Coordinate convention: arena interior x,z in [0,47]; north (low z) is up.
 World: superflat with a single bedrock layer at y=-64.

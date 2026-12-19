@@ -23,7 +23,7 @@
 
 ## 正确性验证
 
-- Forge 1.20.1-47.3.0 生产服 `prod-test` + `stress:spawn_all`（1000 僵尸 + 50 抗性 V 村民，48×48 围场），启动参数 `-Dfasterai.bpVerify=true`：
+- Forge 1.20.1-47.3.0 生产服 `prod-test` + `stress:spawn_all`（1000 僵尸 + 50 抗性 V 村民，48×48 围场），启动参数 `-Dfasterentity.bpVerify=true`：
   - 30 s 压测：宽相索引逐查询对比原版列表结果，日志累计 **1,600,000+ checks, mismatches=0**（无任何不一致日志）；
   - 异步寻路 `submitted=23660, path=23206, workerErrors=0`，存活 `zombies=1000, villagers=50`；
   - 脚本：`_test/round8_verify.py`；日志：`prod-test/logs/matrix_ROUND8_VERIFY.log`。
@@ -33,7 +33,7 @@
 
 - 最终 20 s spark（1000 僵尸 + 50 村民围场，16 线程，全开）：
   - Server thread 空闲 `Unsafe.park` 36.77%（活跃约 12.6 s）；`WrappedGoal.getFlags` 已退出热点榜（GoalSelector tick 5.94% wall / 9.4% active，耗时全部落在 Goal 本体 `canContinueToUse` / `canUse` / `tick` / `requiresUpdateEveryTick` 上）。
-  - 活跃自热点：`Level.getChunk` 5.39% wall、`ChunkMap.tick` 4.96%、`BlockCollisions.handler$...computeNext` 4.68%、`EntitySection.fasterai$tryQueryIndexed` 3.98%、`TickingTracker.getLevel` 1.70%。
+  - 活跃自热点：`Level.getChunk` 5.39% wall、`ChunkMap.tick` 4.96%、`BlockCollisions.handler$...computeNext` 4.68%、`EntitySection.fasterentity$tryQueryIndexed` 3.98%、`TickingTracker.getLevel` 1.70%。
 - 本轮 1000 僵尸服务器实测 MSPT 受宿主争用影响在 11~25 ms 间波动，无法给出可靠的端到端配对差值；因此以 `bpVerify`（160 万次查询 0 不一致）、异步寻路统计与 spark 热点变化作为验证依据。
 - 圣地宗门模组包场景的最终实测仍以 5.15 节为准：ON 4.30 ms vs OFF 11.75 ms（−63.4%，2.74×）。
 

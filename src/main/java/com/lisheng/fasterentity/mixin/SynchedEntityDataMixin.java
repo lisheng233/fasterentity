@@ -30,7 +30,7 @@ public abstract class SynchedEntityDataMixin {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "getItem", at = @At("HEAD"), cancellable = true)
-    private void fasterai$getItemFast(EntityDataAccessor accessor, CallbackInfoReturnable cir) {
+    private void fasterentity$getItemFast(EntityDataAccessor accessor, CallbackInfoReturnable cir) {
         if (!FeatureFlags.fastEntityDataAccess) {
             return;
         }

@@ -14,7 +14,7 @@
             <- 143.1% �� net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.isBurningBlock
             <-  16.7% �� net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeRaw
             <-   5.3% �� net.minecraftforge.common.extensions.IForgeBlock.collisionExtendsVertically
-  4.22%       1535 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$tickEachRunningBehavior
+  4.22%       1535 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterentity$tickEachRunningBehavior
             <- 150.5% �� net.minecraft.world.entity.ai.Brain.Brain.tickEachRunningBehavior
   3.94%       1430 ms  java.util.HashMap.hash
             <-  99.7% �� java.util.HashMap.getNode
@@ -27,9 +27,9 @@
             <- 1802.4% �� net.minecraft.world.entity.ai.Brain.Brain.tick
   2.61%        950 ms  java.util.concurrent.locks.AbstractQueuedSynchronizer.releaseShared
             <- 100.0% �� java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.unlock
-  2.57%        935 ms  com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
-            <- 496.8% �� com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
-            <- 100.0% �� com.lisheng.fasterai.ai.EntityDistanceSorter.sortByDistanceSquared
+  2.57%        935 ms  com.lisheng.fasterentity.ai.EntityDistanceSorter.mergeSort
+            <- 496.8% �� com.lisheng.fasterentity.ai.EntityDistanceSorter.mergeSort
+            <- 100.0% �� com.lisheng.fasterentity.ai.EntityDistanceSorter.sortByDistanceSquared
   2.31%        840 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
             <-  96.4% �� net.minecraft.world.level.chunk.storage.SectionStorage.SectionStorage.get
             <-   3.6% �� net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.forEachAccessibleNonEmptySection
@@ -61,8 +61,8 @@
             <-  22.5% �� net.minecraft.world.phys.shapes.VoxelShape.VoxelShape.max
             <-   2.8% �� net.minecraft.world.phys.shapes.VoxelShape.VoxelShape.collideX
   0.87%        315 ms  net.minecraft.world.level.PathNavigationRegion.<init>
-            <- 101.6% �� com.lisheng.fasterai.async.AsyncPathManager.fallbackSync
-            <-   1.6% �� com.lisheng.fasterai.async.AsyncPathManager.tryCreatePath
+            <- 101.6% �� com.lisheng.fasterentity.async.AsyncPathManager.fallbackSync
+            <-   1.6% �� com.lisheng.fasterentity.async.AsyncPathManager.tryCreatePath
   0.85%        310 ms  net.minecraft.world.level.LevelReader.BelowZeroRetrogen$1.getMinBuildHeight
             <- 183.9% �� net.minecraft.world.level.chunk.ChunkAccess.BelowZeroRetrogen$1.getMinBuildHeight
   0.83%        300 ms  com.google.common.collect.Iterators$1.next

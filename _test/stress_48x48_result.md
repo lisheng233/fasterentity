@@ -22,11 +22,11 @@
   - 50 只村民：贪心泊松盘散布（最小两两间距 ≥ 6 格），其中 12 只在台地上；
   - 1000 只僵尸：从剩余空格随机选取，其中 377 只在台地上（29 只在最高层）；
   - 所有生物 `PersistenceRequired:1b`；村民带 `ActiveEffects:[{Id:11b,Amplifier:4b,Duration:200000}]`，即 **Resistance V（抗性提升 V，100% 减伤）**，已通过 `data get` 确认为 `minecraft:resistance, Id: 11, Amplifier: 4b`。
-- **模组配置**（`run/config/fasterai-common.toml`）：`asyncPathfinding.threads = 16`（其余默认：async=true、goal=true、brain=true、los=1、maxRadius=48、maxStaleTicks=40、maxPendingTasks=512、maxSnapshotSections=256、verify=false）。
+- **模组配置**（`run/config/fasterentity-common.toml`）：`asyncPathfinding.threads = 16`（其余默认：async=true、goal=true、brain=true、los=1、maxRadius=48、maxStaleTicks=40、maxPendingTasks=512、maxSnapshotSections=256、verify=false）。
 - **对比组**：
-  - **ON（16 线程）**：`/fasterai resetflags` → async + GoalSelector + Brain 开启，`los=1`；
-  - **OFF（原版行为）**：`/fasterai toggle async false`、`goal false`、`brain false`、`los 1`，全部走原版同步逻辑（工作线程池空闲，不参与 tick）。
-- **每次试验流程**：先 `resetflags`/切换开关 → 清空所有非玩家实体（计数确认 0）→ `fasterai stats reset` → 用数据包函数 `stress:spawn_all` 在 1 tick 内一次生成 1050 只生物（0.02 s 执行）→ 以游戏 tick 计预热 160 tick（并确保 `fasterai perf` 的 100 tick 环形缓冲全部为生成后的样本）→ 每 2.5 s 采一次 `/fasterai perf`，共 6 次 → 结束读取 `/fasterai status` 与存活数量。
+  - **ON（16 线程）**：`/fasterentity resetflags` → async + GoalSelector + Brain 开启，`los=1`；
+  - **OFF（原版行为）**：`/fasterentity toggle async false`、`goal false`、`brain false`、`los 1`，全部走原版同步逻辑（工作线程池空闲，不参与 tick）。
+- **每次试验流程**：先 `resetflags`/切换开关 → 清空所有非玩家实体（计数确认 0）→ `fasterentity stats reset` → 用数据包函数 `stress:spawn_all` 在 1 tick 内一次生成 1050 只生物（0.02 s 执行）→ 以游戏 tick 计预热 160 tick（并确保 `fasterentity perf` 的 100 tick 环形缓冲全部为生成后的样本）→ 每 2.5 s 采一次 `/fasterentity perf`，共 6 次 → 结束读取 `/fasterentity status` 与存活数量。
 - **脚本**：`_test/arena_layout.py`（场地与生成布局）、`_test/stress_48x48.py`（自动 A/B）。原始输出：`_test/stress_48x48_result.txt`、`_test/stress_48x48_console.log`、`_test/stress_48x48_console2.log`。
 
 ## 2. 场地俯视图
@@ -126,12 +126,12 @@
 | 平均复制区块段 `avgSections` | 40.8 | 40.6 | 40.3 |
 
 - 相当于 **约 750 次异步寻路请求/秒**（1000 只僵尸，50 只村民的 Brain 寻路按设计回退原版同步，计入 `brainMob` 回退计数）。
-- 主线程每次只承担约 **13 µs 的快照复制**；约 82–94 µs 的 A* 计算由 16 个 `FasterAI-Path-*` 工作线程完成。
+- 主线程每次只承担约 **13 µs 的快照复制**；约 82–94 µs 的 A* 计算由 16 个 `FasterEntity-Path-*` 工作线程完成。
 - OFF 轮次 `submitted=0`，全部 `PathFinder` 计算在主线程同步完成。
 
 ## 4. 结论
 
-1. 在 1000 僵尸 + 50 抗性 V 村民、48×48 带高低落差与多种障碍的高密度围场中，FasterAI（16 线程）把平均 tick 从 **23.88 ms 降到 16.42 ms（−31.2%）**，p95 从 **30.50 ms 降到 18.81 ms（−38.3%）**。
+1. 在 1000 僵尸 + 50 抗性 V 村民、48×48 带高低落差与多种障碍的高密度围场中，FasterEntity（16 线程）把平均 tick 从 **23.88 ms 降到 16.42 ms（−31.2%）**，p95 从 **30.50 ms 降到 18.81 ms（−38.3%）**。
 2. 所有 6 个测量轮次（含预热轮）存活数量始终是 1000 僵尸 / 50 村民；`workerErrors=0`、`null=0`，没有出现寻路死锁、线程异常或请求饥饿（`consumedStale` 与自动应用机制正常工作）。
 3. 16 个工作线程被实际创建并参与计算（`poolThreads=16`），异步请求吞吐约 750 次/秒；50 只 Brain 村民按设计走同步回退，其余请求 100% 走异步。
-4. 注意：本场景是单机开发服务器 + 超平坦单层基岩 + 人工围场，不代表所有服务器；在更复杂地形（洞穴/森林/水域）中，原版寻路更贵，异步与零 EnumSet 分配评估器的收益通常更大，建议在目标服务器上用 `/fasterai toggle` 与 `/fasterai perf` 复测。
+4. 注意：本场景是单机开发服务器 + 超平坦单层基岩 + 人工围场，不代表所有服务器；在更复杂地形（洞穴/森林/水域）中，原版寻路更贵，异步与零 EnumSet 分配评估器的收益通常更大，建议在目标服务器上用 `/fasterentity toggle` 与 `/fasterentity perf` 复测。

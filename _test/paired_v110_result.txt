@@ -1,4 +1,4 @@
-# FasterAI v1.1.0 full OFF/ON paired A/B — 2026-12-19 09:26:28
+# FasterEntity v1.1.0 full OFF/ON paired A/B — 2026-12-19 09:26:28
 # OFF = all optimization flags false, los=1; ON = resetflags (config: threads=16, all on, maxRadius=64)
 # per scenario: OFF_PRE + ON_PRE prewarm (discarded), then 3 pairs in ABBA order OFF_1,ON_1,ON_2,OFF_2,OFF_3,ON_3; 260-tick warmup, 5 samples x 2.5s per trial
 ALL_OFF_1     | avg= 31.55 ms p50= 26.63 p95= 52.21 max= 95.82 | TPS=20.01 | mobs z=1000->1000 v=50->50 | flags_ok=True | flags[async=false goal=false brain=false brainMoveTo=false data=false lookup=false broadphase=false chunk=false blockcache=false collision=false fluid=false ladder=false tracking=false los=1] pool=16 configured=16 | submitted=0 path=0 null=0 workerErrors=0 brainMob=0 | avgSnap=0.0us avgCompute=0.0us sections=0.0 | v1.1.0 all optimizations OFF (vanilla behaviour)

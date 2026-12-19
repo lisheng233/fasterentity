@@ -32,16 +32,16 @@ public abstract class EntitySectionStorageMixin {
     /** 新建区块段时把 SectionPos key 同步给 EntitySection 的宽相索引（用于计算局部子格坐标）。 */
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "createSection", at = @At("RETURN"))
-    private void fasterai$afterCreateSection(long sectionKey, CallbackInfoReturnable<EntitySection> cir) {
+    private void fasterentity$afterCreateSection(long sectionKey, CallbackInfoReturnable<EntitySection> cir) {
         EntitySection section = cir.getReturnValue();
         if (section != null) {
-            ((EntitySectionIndexDuck) (Object) section).fasterai$setSectionKey(sectionKey);
+            ((EntitySectionIndexDuck) (Object) section).fasterentity$setSectionKey(sectionKey);
         }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "forEachAccessibleNonEmptySection", at = @At("HEAD"), cancellable = true)
-    private void fasterai$forEachAccessibleFast(AABB box, AbortableIterationConsumer consumer, CallbackInfo ci) {
+    private void fasterentity$forEachAccessibleFast(AABB box, AbortableIterationConsumer consumer, CallbackInfo ci) {
         if (!FeatureFlags.fastEntityLookup) {
             return;
         }
@@ -59,7 +59,7 @@ public abstract class EntitySectionStorageMixin {
             return;
         }
         Long2ObjectMap<EntitySection<?>> sections =
-            ((EntitySectionStorageAccessor) (Object) this).fasterai$sections();
+            ((EntitySectionStorageAccessor) (Object) this).fasterentity$sections();
         if (sections.isEmpty()) {
             ci.cancel();
             return;

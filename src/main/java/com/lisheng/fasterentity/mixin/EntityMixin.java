@@ -31,71 +31,71 @@ import java.util.function.Predicate;
  *       这里在 TAIL 通知所在 {@code EntitySection} 的宽相索引；实体尚未进入 section 时不做事。</li>
  *   <li><b>无流体区域跳过流体扫描</b>（{@code ai.fastFluidCheck}）：{@code updateFluidHeightAndDoFluidPushing(Predicate)}
  *       每 tick 对实体 AABB 内所有方块调用 {@code level.getFluidState}。若 AABB 覆盖的所有区块段经
- *       {@link LevelChunkSectionFluidDuck#fasterai$hasFluid()} 判定都不含流体方块，原版循环不会产生任何
+ *       {@link LevelChunkSectionFluidDuck#fasterentity$hasFluid()} 判定都不含流体方块，原版循环不会产生任何
  *       interimCalcs 更新、也不会改变任何状态（等价于空循环），可直接返回。遇到未加载/非 LevelChunk getter 时保守回退原版。</li>
  * </ol>
  */
 @Mixin(value = Entity.class, priority = 1100)
 public abstract class EntityMixin implements EntityIndexDuck {
 
-    @Unique private EntityBroadphaseState fasterai$bpState;
+    @Unique private EntityBroadphaseState fasterentity$bpState;
 
     // ---- 同 tick 方块状态缓存（供 getOnPos / getBlockStateOnLegacy / getBlockStateOn 复用）----
-    @Unique private BlockPos fasterai$cachedStatePos;
-    @Unique private BlockState fasterai$cachedState;
-    @Unique private int fasterai$cachedStateTick = Integer.MIN_VALUE;
+    @Unique private BlockPos fasterentity$cachedStatePos;
+    @Unique private BlockState fasterentity$cachedState;
+    @Unique private int fasterentity$cachedStateTick = Integer.MIN_VALUE;
 
     @Override
-    public EntityBroadphaseState fasterai$bpGetState() {
-        return this.fasterai$bpState;
+    public EntityBroadphaseState fasterentity$bpGetState() {
+        return this.fasterentity$bpState;
     }
 
     @Override
-    public EntityBroadphaseState fasterai$bpGetOrCreateState() {
-        EntityBroadphaseState state = this.fasterai$bpState;
+    public EntityBroadphaseState fasterentity$bpGetOrCreateState() {
+        EntityBroadphaseState state = this.fasterentity$bpState;
         if (state == null) {
             state = new EntityBroadphaseState();
-            this.fasterai$bpState = state;
+            this.fasterentity$bpState = state;
         }
         return state;
     }
 
     @Inject(method = "setBoundingBox", at = @At("TAIL"))
-    private void fasterai$afterSetBoundingBox(AABB box, CallbackInfo ci) {
-        EntityBroadphaseState state = this.fasterai$bpState;
+    private void fasterentity$afterSetBoundingBox(AABB box, CallbackInfo ci) {
+        EntityBroadphaseState state = this.fasterentity$bpState;
         if (state != null && state.section != null) {
-            ((EntitySectionIndexDuck) state.section).fasterai$indexUpdate((Entity) (Object) this);
+            ((EntitySectionIndexDuck) state.section).fasterentity$indexUpdate((Entity) (Object) this);
         }
     }
 
     @Inject(method = "updateFluidHeightAndDoFluidPushing(Ljava/util/function/Predicate;)V",
         at = @At("HEAD"), cancellable = true, remap = false)
-    private void fasterai$skipFluidScanWhenDry(Predicate<?> shouldUpdate, CallbackInfo ci) {
+    private void fasterentity$skipFluidScanWhenDry(Predicate<?> shouldUpdate, CallbackInfo ci) {
         if (!FeatureFlags.fastFluidCheck) {
             return;
         }
-        if (this.fasterai$hasNoFluidInAABB()) {
+        if (this.fasterentity$hasNoFluidInAABB()) {
             ci.cancel();
         }
     }
 
     @Unique
-    private BlockState fasterai$getCachedBlockState(BlockPos pos) {
+    private BlockState fasterentity$getCachedBlockState(BlockPos pos) {
         Entity self = (Entity) (Object) this;
         int tick = self.tickCount;
-        if (this.fasterai$cachedStateTick == tick && this.fasterai$cachedStatePos != null
-            && this.fasterai$cachedStatePos.equals(pos)) {
-            return this.fasterai$cachedState;
+        if (this.fasterentity$cachedStateTick == tick && this.fasterentity$cachedStatePos != null
+            && this.fasterentity$cachedStatePos.equals(pos)) {
+            return this.fasterentity$cachedState;
         }
         BlockState state = self.level().getBlockState(pos);
-        this.fasterai$cachedStatePos = pos;
-        this.fasterai$cachedState = state;
-        this.fasterai$cachedStateTick = tick;
+        this.fasterentity$cachedStatePos = pos;
+        this.fasterentity$cachedState = state;
+        this.fasterentity$cachedStateTick = tick;
         return state;
     }
 
     @Inject(method = "getOnPos(F)Lnet/minecraft/core/BlockPos;", at = @At("HEAD"), cancellable = true)
-    private void fasterai$getOnPosCached(float offset, CallbackInfoReturnable<BlockPos> cir) {
+    private void fasterentity$getOnPosCached(float offset, CallbackInfoReturnable<BlockPos> cir) {
         if (!FeatureFlags.fastEntityBlockCache) {
             return;
         }
@@ -106,7 +106,7 @@ public abstract class EntityMixin implements EntityIndexDuck {
                 cir.setReturnValue(blockpos);
                 return;
             }
-            BlockState state = this.fasterai$getCachedBlockState(blockpos);
+            BlockState state = this.fasterentity$getCachedBlockState(blockpos);
             if (!((double) offset <= 0.5D) || !state.collisionExtendsVertically(self.level(), blockpos, self)) {
                 cir.setReturnValue(blockpos.atY(Mth.floor(self.position().y - (double) offset)));
             } else {
@@ -121,21 +121,21 @@ public abstract class EntityMixin implements EntityIndexDuck {
     }
 
     @Inject(method = "getBlockStateOnLegacy", at = @At("HEAD"), cancellable = true)
-    private void fasterai$getBlockStateOnLegacyCached(CallbackInfoReturnable<BlockState> cir) {
+    private void fasterentity$getBlockStateOnLegacyCached(CallbackInfoReturnable<BlockState> cir) {
         if (!FeatureFlags.fastEntityBlockCache) {
             return;
         }
         Entity self = (Entity) (Object) this;
-        cir.setReturnValue(this.fasterai$getCachedBlockState(self.getOnPosLegacy()));
+        cir.setReturnValue(this.fasterentity$getCachedBlockState(self.getOnPosLegacy()));
     }
 
     @Inject(method = "getBlockStateOn", at = @At("HEAD"), cancellable = true)
-    private void fasterai$getBlockStateOnCached(CallbackInfoReturnable<BlockState> cir) {
+    private void fasterentity$getBlockStateOnCached(CallbackInfoReturnable<BlockState> cir) {
         if (!FeatureFlags.fastEntityBlockCache) {
             return;
         }
         Entity self = (Entity) (Object) this;
-        cir.setReturnValue(this.fasterai$getCachedBlockState(self.getOnPos()));
+        cir.setReturnValue(this.fasterentity$getCachedBlockState(self.getOnPos()));
     }
 
     /**
@@ -143,7 +143,7 @@ public abstract class EntityMixin implements EntityIndexDuck {
      * 任一所涉 chunk 不是已加载的 LevelChunk 时返回 false（回退原版处理未加载/特殊 getter）。
      */
     @Unique
-    private boolean fasterai$hasNoFluidInAABB() {
+    private boolean fasterentity$hasNoFluidInAABB() {
         Entity self = (Entity) (Object) this;
         AABB bb = self.getBoundingBox();
         // 等价于 getBoundingBox().deflate(0.001D) 后再 floor/ceil，但不分配 AABB 对象
@@ -178,7 +178,7 @@ public abstract class EntityMixin implements EntityIndexDuck {
                     if (section == null || section.hasOnlyAir()) {
                         continue;
                     }
-                    if (((LevelChunkSectionFluidDuck) (Object) section).fasterai$hasFluid()) {
+                    if (((LevelChunkSectionFluidDuck) (Object) section).fasterentity$hasFluid()) {
                         return false;
                     }
                 }

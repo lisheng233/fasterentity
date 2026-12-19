@@ -66,75 +66,75 @@ public abstract class BlockCollisionsMixin {
     }
 
     // ---- 显式迭代状态（原版 Cursor3D 顺序：x 最快，y 次之，z 最慢）----
-    @Unique private boolean fasterai$iterStarted;
-    @Unique private int fasterai$minX;
-    @Unique private int fasterai$minY;
-    @Unique private int fasterai$minZ;
-    @Unique private int fasterai$maxX;
-    @Unique private int fasterai$maxY;
-    @Unique private int fasterai$maxZ;
-    @Unique private int fasterai$curX;
-    @Unique private int fasterai$curY;
-    @Unique private int fasterai$curZ;
+    @Unique private boolean fasterentity$iterStarted;
+    @Unique private int fasterentity$minX;
+    @Unique private int fasterentity$minY;
+    @Unique private int fasterentity$minZ;
+    @Unique private int fasterentity$maxX;
+    @Unique private int fasterentity$maxY;
+    @Unique private int fasterentity$maxZ;
+    @Unique private int fasterentity$curX;
+    @Unique private int fasterentity$curY;
+    @Unique private int fasterentity$curZ;
 
     // ---- 最近 chunk / section 缓存 ----
-    @Unique private int fasterai$lastChunkX = Integer.MIN_VALUE;
-    @Unique private int fasterai$lastChunkZ = Integer.MIN_VALUE;
-    @Unique private BlockGetter fasterai$lastGetter;
-    @Unique private LevelChunk fasterai$lastLevelChunk;
-    @Unique private LevelChunkSection[] fasterai$lastSections;
-    @Unique private boolean fasterai$lastChunkDirect;
-    @Unique private int fasterai$lastSectionY = Integer.MIN_VALUE;
+    @Unique private int fasterentity$lastChunkX = Integer.MIN_VALUE;
+    @Unique private int fasterentity$lastChunkZ = Integer.MIN_VALUE;
+    @Unique private BlockGetter fasterentity$lastGetter;
+    @Unique private LevelChunk fasterentity$lastLevelChunk;
+    @Unique private LevelChunkSection[] fasterentity$lastSections;
+    @Unique private boolean fasterentity$lastChunkDirect;
+    @Unique private int fasterentity$lastSectionY = Integer.MIN_VALUE;
     /** 0=越界, 1=section==null, 2=hasOnlyAir, 3=可读取的非空 section, -1=非 LevelChunk 回退通用 getBlockState。 */
-    @Unique private int fasterai$lastSectionState;
-    @Unique private LevelChunkSection fasterai$lastSectionObj;
+    @Unique private int fasterentity$lastSectionState;
+    @Unique private LevelChunkSection fasterentity$lastSectionObj;
     /** 当前 section 调色板是否含 MOVING_PISTON（edge/type2 格子只可能是 MOVING_PISTON 才参与碰撞）。 */
-    @Unique private boolean fasterai$lastSectionHasPiston;
+    @Unique private boolean fasterentity$lastSectionHasPiston;
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "computeNext", at = @At("HEAD"), cancellable = true)
-    private void fasterai$computeNext(CallbackInfoReturnable<Object> cir) {
+    private void fasterentity$computeNext(CallbackInfoReturnable<Object> cir) {
         if (!FeatureFlags.fastBlockCollisions) {
             return;
         }
         while (true) {
-            if (!this.fasterai$iterStarted) {
-                this.fasterai$iterStarted = true;
-                this.fasterai$minX = Mth.floor(this.box.minX - 1.0E-7D) - 1;
-                this.fasterai$maxX = Mth.floor(this.box.maxX + 1.0E-7D) + 1;
-                this.fasterai$minY = Mth.floor(this.box.minY - 1.0E-7D) - 1;
-                this.fasterai$maxY = Mth.floor(this.box.maxY + 1.0E-7D) + 1;
-                this.fasterai$minZ = Mth.floor(this.box.minZ - 1.0E-7D) - 1;
-                this.fasterai$maxZ = Mth.floor(this.box.maxZ + 1.0E-7D) + 1;
-                this.fasterai$curX = this.fasterai$minX;
-                this.fasterai$curY = this.fasterai$minY;
-                this.fasterai$curZ = this.fasterai$minZ;
+            if (!this.fasterentity$iterStarted) {
+                this.fasterentity$iterStarted = true;
+                this.fasterentity$minX = Mth.floor(this.box.minX - 1.0E-7D) - 1;
+                this.fasterentity$maxX = Mth.floor(this.box.maxX + 1.0E-7D) + 1;
+                this.fasterentity$minY = Mth.floor(this.box.minY - 1.0E-7D) - 1;
+                this.fasterentity$maxY = Mth.floor(this.box.maxY + 1.0E-7D) + 1;
+                this.fasterentity$minZ = Mth.floor(this.box.minZ - 1.0E-7D) - 1;
+                this.fasterentity$maxZ = Mth.floor(this.box.maxZ + 1.0E-7D) + 1;
+                this.fasterentity$curX = this.fasterentity$minX;
+                this.fasterentity$curY = this.fasterentity$minY;
+                this.fasterentity$curZ = this.fasterentity$minZ;
             } else {
-                if (++this.fasterai$curX > this.fasterai$maxX) {
-                    this.fasterai$curX = this.fasterai$minX;
-                    if (++this.fasterai$curY > this.fasterai$maxY) {
-                        this.fasterai$curY = this.fasterai$minY;
-                        if (++this.fasterai$curZ > this.fasterai$maxZ) {
+                if (++this.fasterentity$curX > this.fasterentity$maxX) {
+                    this.fasterentity$curX = this.fasterentity$minX;
+                    if (++this.fasterentity$curY > this.fasterentity$maxY) {
+                        this.fasterentity$curY = this.fasterentity$minY;
+                        if (++this.fasterentity$curZ > this.fasterentity$maxZ) {
                             // 区域耗尽：把原版游标也置为耗尽，再交给原版 computeNext 返回 endOfData() 哨兵
                             Cursor3DAccessor accessor = (Cursor3DAccessor) this.cursor;
-                            accessor.fasterai$setIndex(accessor.fasterai$end());
+                            accessor.fasterentity$setIndex(accessor.fasterentity$end());
                             return;
                         }
                     }
                 }
             }
-            int x = this.fasterai$curX;
-            int y = this.fasterai$curY;
-            int z = this.fasterai$curZ;
+            int x = this.fasterentity$curX;
+            int y = this.fasterentity$curY;
+            int z = this.fasterentity$curZ;
 
             int type = 0;
-            if (x == this.fasterai$minX || x == this.fasterai$maxX) {
+            if (x == this.fasterentity$minX || x == this.fasterentity$maxX) {
                 type++;
             }
-            if (y == this.fasterai$minY || y == this.fasterai$maxY) {
+            if (y == this.fasterentity$minY || y == this.fasterentity$maxY) {
                 type++;
             }
-            if (z == this.fasterai$minZ || z == this.fasterai$maxZ) {
+            if (z == this.fasterentity$minZ || z == this.fasterentity$maxZ) {
                 type++;
             }
             if (type == 3) {
@@ -143,77 +143,77 @@ public abstract class BlockCollisionsMixin {
 
             int chunkX = x >> 4;
             int chunkZ = z >> 4;
-            if (chunkX != this.fasterai$lastChunkX || chunkZ != this.fasterai$lastChunkZ) {
+            if (chunkX != this.fasterentity$lastChunkX || chunkZ != this.fasterentity$lastChunkZ) {
                 BlockGetter getter = this.getChunk(x, z);
-                this.fasterai$lastChunkX = chunkX;
-                this.fasterai$lastChunkZ = chunkZ;
-                this.fasterai$lastGetter = getter;
+                this.fasterentity$lastChunkX = chunkX;
+                this.fasterentity$lastChunkZ = chunkZ;
+                this.fasterentity$lastGetter = getter;
                 if (getter instanceof LevelChunk levelChunk && !levelChunk.getLevel().isDebug()) {
-                    this.fasterai$lastLevelChunk = levelChunk;
-                    this.fasterai$lastSections = levelChunk.getSections();
-                    this.fasterai$lastChunkDirect = true;
+                    this.fasterentity$lastLevelChunk = levelChunk;
+                    this.fasterentity$lastSections = levelChunk.getSections();
+                    this.fasterentity$lastChunkDirect = true;
                 } else {
-                    this.fasterai$lastLevelChunk = null;
-                    this.fasterai$lastSections = null;
-                    this.fasterai$lastChunkDirect = false;
+                    this.fasterentity$lastLevelChunk = null;
+                    this.fasterentity$lastSections = null;
+                    this.fasterentity$lastChunkDirect = false;
                 }
-                this.fasterai$lastSectionY = Integer.MIN_VALUE;
-                this.fasterai$lastSectionState = -1;
-                this.fasterai$lastSectionObj = null;
-                this.fasterai$lastSectionHasPiston = false;
+                this.fasterentity$lastSectionY = Integer.MIN_VALUE;
+                this.fasterentity$lastSectionState = -1;
+                this.fasterentity$lastSectionObj = null;
+                this.fasterentity$lastSectionHasPiston = false;
             }
 
-            BlockGetter getter = this.fasterai$lastGetter;
+            BlockGetter getter = this.fasterentity$lastGetter;
             if (getter == null) {
                 // 未加载/缺失区块：当前 chunk 内该 y/z 的剩余 x 全部无方块
                 int endX = (chunkX << 4) + 15;
-                if (endX > this.fasterai$curX) {
-                    this.fasterai$curX = Math.min(endX, this.fasterai$maxX);
+                if (endX > this.fasterentity$curX) {
+                    this.fasterentity$curX = Math.min(endX, this.fasterentity$maxX);
                 }
                 continue;
             }
 
             BlockState state;
-            if (this.fasterai$lastChunkDirect) {
-                if (y != this.fasterai$lastSectionY) {
-                    this.fasterai$lastSectionY = y;
-                    int sectionIndex = this.fasterai$lastLevelChunk.getSectionIndex(y);
-                    if (sectionIndex < 0 || sectionIndex >= this.fasterai$lastSections.length) {
-                        this.fasterai$lastSectionState = 0;
-                        this.fasterai$lastSectionObj = null;
-                        this.fasterai$lastSectionHasPiston = false;
+            if (this.fasterentity$lastChunkDirect) {
+                if (y != this.fasterentity$lastSectionY) {
+                    this.fasterentity$lastSectionY = y;
+                    int sectionIndex = this.fasterentity$lastLevelChunk.getSectionIndex(y);
+                    if (sectionIndex < 0 || sectionIndex >= this.fasterentity$lastSections.length) {
+                        this.fasterentity$lastSectionState = 0;
+                        this.fasterentity$lastSectionObj = null;
+                        this.fasterentity$lastSectionHasPiston = false;
                     } else {
-                        LevelChunkSection section = this.fasterai$lastSections[sectionIndex];
+                        LevelChunkSection section = this.fasterentity$lastSections[sectionIndex];
                         if (section == null) {
-                            this.fasterai$lastSectionState = 1;
-                            this.fasterai$lastSectionObj = null;
-                            this.fasterai$lastSectionHasPiston = false;
+                            this.fasterentity$lastSectionState = 1;
+                            this.fasterentity$lastSectionObj = null;
+                            this.fasterentity$lastSectionHasPiston = false;
                         } else if (section.hasOnlyAir()) {
-                            this.fasterai$lastSectionState = 2;
-                            this.fasterai$lastSectionObj = null;
-                            this.fasterai$lastSectionHasPiston = false;
+                            this.fasterentity$lastSectionState = 2;
+                            this.fasterentity$lastSectionObj = null;
+                            this.fasterentity$lastSectionHasPiston = false;
                         } else {
-                            this.fasterai$lastSectionState = 3;
-                            this.fasterai$lastSectionObj = section;
-                            this.fasterai$lastSectionHasPiston =
-                                ((LevelChunkSectionFluidDuck) (Object) section).fasterai$hasMovingPiston();
+                            this.fasterentity$lastSectionState = 3;
+                            this.fasterentity$lastSectionObj = section;
+                            this.fasterentity$lastSectionHasPiston =
+                                ((LevelChunkSectionFluidDuck) (Object) section).fasterentity$hasMovingPiston();
                         }
                     }
                 }
-                if (this.fasterai$lastSectionState != 3) {
+                if (this.fasterentity$lastSectionState != 3) {
                     // 越界/null/全空气 section：跳到该 chunk 末尾
                     int endX = (chunkX << 4) + 15;
-                    if (endX > this.fasterai$curX) {
-                        this.fasterai$curX = Math.min(endX, this.fasterai$maxX);
+                    if (endX > this.fasterentity$curX) {
+                        this.fasterentity$curX = Math.min(endX, this.fasterentity$maxX);
                     }
                     continue;
                 }
-                if (type == 2 && !this.fasterai$lastSectionHasPiston) {
+                if (type == 2 && !this.fasterentity$lastSectionHasPiston) {
                     // edge 型格子（两个轴都在扫描边界上）原版只接受 MOVING_PISTON；
                     // 整段调色板都不含 MOVING_PISTON 时无需读取方块状态。
                     continue;
                 }
-                state = this.fasterai$lastSectionObj.getBlockState(x & 15, y & 15, z & 15);
+                state = this.fasterentity$lastSectionObj.getBlockState(x & 15, y & 15, z & 15);
                 if (state.isAir()) {
                     continue;
                 }

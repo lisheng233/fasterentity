@@ -15,8 +15,8 @@ import java.util.Map;
 public interface ClassInstanceMultiMapAccessor {
 
     @Accessor("allInstances")
-    List<Object> fasterai$allInstances();
+    List<Object> fasterentity$allInstances();
 
     @Accessor("byClass")
-    Map<Class<?>, List<Object>> fasterai$byClass();
+    Map<Class<?>, List<Object>> fasterentity$byClass();
 }

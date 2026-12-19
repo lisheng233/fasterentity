@@ -33,14 +33,14 @@ public abstract class LivingEntityMixin {
 
     @Shadow private Optional<BlockPos> lastClimbablePos;
 
-    @Unique private int fasterai$climbTick = Integer.MIN_VALUE;
-    @Unique private BlockPos fasterai$climbBp;
-    @Unique private AABB fasterai$climbBb;
-    @Unique private boolean fasterai$climbResult;
-    @Unique private Optional<BlockPos> fasterai$climbFound = Optional.empty();
+    @Unique private int fasterentity$climbTick = Integer.MIN_VALUE;
+    @Unique private BlockPos fasterentity$climbBp;
+    @Unique private AABB fasterentity$climbBb;
+    @Unique private boolean fasterentity$climbResult;
+    @Unique private Optional<BlockPos> fasterentity$climbFound = Optional.empty();
 
     @Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
-    private void fasterai$onClimbableCached(CallbackInfoReturnable<Boolean> cir) {
+    private void fasterentity$onClimbableCached(CallbackInfoReturnable<Boolean> cir) {
         if (!FeatureFlags.fastLadderCheck) {
             return;
         }
@@ -51,11 +51,11 @@ public abstract class LivingEntityMixin {
         int tick = self.tickCount;
         BlockPos bp = self.blockPosition();
         AABB bb = self.getBoundingBox();
-        if (this.fasterai$climbTick == tick && this.fasterai$climbBp == bp && this.fasterai$climbBb == bb) {
-            if (this.fasterai$climbResult) {
-                this.lastClimbablePos = this.fasterai$climbFound;
+        if (this.fasterentity$climbTick == tick && this.fasterentity$climbBp == bp && this.fasterentity$climbBb == bb) {
+            if (this.fasterentity$climbResult) {
+                this.lastClimbablePos = this.fasterentity$climbFound;
             }
-            cir.setReturnValue(this.fasterai$climbResult);
+            cir.setReturnValue(this.fasterentity$climbResult);
             return;
         }
         Optional<BlockPos> ladderPos = ForgeHooks.isLivingOnLadder(self.getFeetBlockState(), self.level(), bp, self);
@@ -63,11 +63,11 @@ public abstract class LivingEntityMixin {
         if (result) {
             this.lastClimbablePos = ladderPos;
         }
-        this.fasterai$climbTick = tick;
-        this.fasterai$climbBp = bp;
-        this.fasterai$climbBb = bb;
-        this.fasterai$climbResult = result;
-        this.fasterai$climbFound = ladderPos;
+        this.fasterentity$climbTick = tick;
+        this.fasterentity$climbBp = bp;
+        this.fasterentity$climbBb = bb;
+        this.fasterentity$climbResult = result;
+        this.fasterentity$climbFound = ladderPos;
         cir.setReturnValue(result);
     }
 }

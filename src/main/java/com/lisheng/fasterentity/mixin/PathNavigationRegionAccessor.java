@@ -12,11 +12,11 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface PathNavigationRegionAccessor {
 
     @Accessor("chunks")
-    ChunkAccess[][] fasterai$chunks();
+    ChunkAccess[][] fasterentity$chunks();
 
     @Accessor("centerX")
-    int fasterai$centerChunkX();
+    int fasterentity$centerChunkX();
 
     @Accessor("centerZ")
-    int fasterai$centerChunkZ();
+    int fasterentity$centerChunkZ();
 }

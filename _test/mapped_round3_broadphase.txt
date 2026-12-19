@@ -2,7 +2,7 @@ threads=24 timeWindows=2
 
 === threads (attributed wall ms) ===
     699550 ms   29.77%  Worker-Main (x18)
-    644240 ms   27.41%  FasterAI-Path (x16)
+    644240 ms   27.41%  FasterEntity-Path (x16)
     241540 ms   10.28%  spark-java-sampler-1 (x6)
     120795 ms    5.14%  spark-worker-pool-1-thread (x3)
      80530 ms    3.43%  FileSystemWatchService
@@ -27,30 +27,30 @@ threads=24 timeWindows=2
 --- TOP SELF (+ �����߹���) ---
  11.19%       4505 ms  jdk.internal.misc.Unsafe.park
             <- 100.0% �� java.util.concurrent.locks.LockSupport.parkNanos
-  5.97%       2405 ms  net.minecraft.world.level.BlockCollisions.handler$zza000$fasterai$computeNext
+  5.97%       2405 ms  net.minecraft.world.level.BlockCollisions.handler$zza000$fasterentity$computeNext
             <- 118.5% �� net.minecraft.world.level.BlockCollisions.computeNext
-  5.39%       2170 ms  net.minecraft.world.entity.ai.Brain.handler$zzb000$fasterai$startEachNonRunningBehavior
+  5.39%       2170 ms  net.minecraft.world.entity.ai.Brain.handler$zzb000$fasterentity$startEachNonRunningBehavior
             <- 369.6% �� net.minecraft.world.entity.ai.Brain.startEachNonRunningBehavior
   4.91%       1975 ms  net.minecraft.world.level.LevelReader.getChunk
             <- 108.6% �� net.minecraft.world.level.Level.getChunk
   4.28%       1725 ms  net.minecraft.world.level.Level$$Lambda$7331/0x0000028094f2b5a8.accept
-            <-  99.7% �� net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesTypedFast
-            <-   0.3% �� net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
+            <-  99.7% �� net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterentity$getEntitiesTypedFast
+            <-   0.3% �� net.minecraft.world.level.entity.EntitySection.fasterentity$tryQueryIndexed
   3.80%       1530 ms  net.minecraft.server.level.ChunkMap.tick
             <- 122.2% �� net.minecraft.server.level.ServerChunkCache.tickChunks
   2.82%       1135 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.tryTrigger
             <- 134.4% �� net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.tryTrigger
             <-  63.9% �� net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$4.tryTrigger
             <-  36.6% �� net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$Instance$1.tryTrigger
-  2.69%       1085 ms  net.minecraft.world.entity.ai.Brain.handler$zzb000$fasterai$tickEachRunningBehavior
+  2.69%       1085 ms  net.minecraft.world.entity.ai.Brain.handler$zzb000$fasterentity$tickEachRunningBehavior
             <- 191.2% �� net.minecraft.world.entity.ai.Brain.tickEachRunningBehavior
   2.48%       1000 ms  com.lisheng.fasterentity.async.PathSnapshot.capture
             <- 101.5% �� com.lisheng.fasterentity.async.AsyncPathManager.tryCreatePath
-  2.21%        890 ms  net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
-            <- 152.8% �� net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesFast
-            <-   0.6% �� net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesTypedFast
+  2.21%        890 ms  net.minecraft.world.level.entity.EntitySection.fasterentity$tryQueryIndexed
+            <- 152.8% �� net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterentity$getEntitiesFast
+            <-   0.6% �� net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterentity$getEntitiesTypedFast
   2.12%        855 ms  com.lisheng.fasterentity.ai.EntityDistanceSorter.sortByDistanceSquared
-            <- 144.4% �� net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.handler$zzh000$fasterai$doTick
+            <- 144.4% �� net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor.handler$zzh000$fasterentity$doTick
   2.09%        840 ms  net.minecraft.server.level.ChunkMap.save
             <- 100.0% �� net.minecraft.server.level.ChunkMap.saveChunkIfNeeded
   1.75%        705 ms  java.util.ImmutableCollections$SetN.probe
@@ -59,14 +59,14 @@ threads=24 timeWindows=2
             <- 499.2% �� net.minecraft.server.level.ServerChunkCache.tick
   1.63%        655 ms  net.minecraft.server.level.ChunkMap.processUnloads
             <- 279.4% �� net.minecraft.server.level.ChunkMap.tick
-  1.58%        635 ms  net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterai$getEntitiesFast
+  1.58%        635 ms  net.minecraft.world.level.entity.EntitySection.handler$zzd000$fasterentity$getEntitiesFast
             <- 314.2% �� net.minecraft.world.level.entity.EntitySection.getEntities
   1.30%        525 ms  net.minecraft.world.level.PathNavigationRegion.<init>
             <- 100.0% �� com.lisheng.fasterentity.async.AsyncPathManager.tryCreatePath
   1.23%        495 ms  com.lisheng.fasterentity.async.AsyncPathManager.onNavigationTickOrQuery
-            <-  60.6% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterai$beforeIsDone
-            <-  37.4% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterai$beforeTick
-            <-   2.0% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterai$beforeGetPath
+            <-  60.6% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterentity$beforeIsDone
+            <-  37.4% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterentity$beforeTick
+            <-   2.0% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzj000$fasterentity$beforeGetPath
   1.17%        470 ms  com.google.common.collect.Iterators$5.computeNext
             <- 100.0% �� com.google.common.collect.AbstractIterator.tryToComputeNext
   1.17%        470 ms  net.minecraft.world.phys.shapes.VoxelShape.get
@@ -103,7 +103,7 @@ threads=24 timeWindows=2
   0.62%        250 ms  net.minecraft.world.entity.ai.attributes.AttributeMap.getInstance
             <- 100.0% �� net.minecraft.world.entity.LivingEntity.getAttribute
   0.62%        250 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
-            <-  74.0% �� net.minecraft.world.level.entity.EntitySectionStorage.handler$zze000$fasterai$forEachAccessibleFast
+            <-  74.0% �� net.minecraft.world.level.entity.EntitySectionStorage.handler$zze000$fasterentity$forEachAccessibleFast
             <-  24.0% �� net.minecraft.world.level.entity.PersistentEntitySectionManager.canPositionTick
             <-   2.0% �� net.minecraft.world.level.lighting.DataLayerStorageMap.getLayer
   0.60%        240 ms  java.util.stream.ReferencePipeline$3$1.accept
@@ -115,7 +115,7 @@ threads=24 timeWindows=2
   0.56%        225 ms  net.minecraft.world.phys.shapes.VoxelShape.isEmpty
             <-  64.4% �� net.minecraft.world.phys.shapes.VoxelShape.collideX
             <-  15.6% �� net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel
-            <-  11.1% �� net.minecraft.world.level.BlockCollisions.handler$zza000$fasterai$computeNext
+            <-  11.1% �� net.minecraft.world.level.BlockCollisions.handler$zza000$fasterentity$computeNext
   0.56%        225 ms  net.minecraft.world.entity.ai.Brain.forgetOutdatedMemories
             <- 100.0% �� net.minecraft.world.entity.ai.Brain.tick
   0.55%        220 ms  net.minecraft.world.level.Level.getChunkForCollisions

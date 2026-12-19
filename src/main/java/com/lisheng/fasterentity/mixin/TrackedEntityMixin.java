@@ -26,32 +26,32 @@ public abstract class TrackedEntityMixin implements TrackedEntityDuck {
     public abstract void updatePlayers(List<ServerPlayer> players);
 
     @Override
-    public Entity fasterai$entity() {
+    public Entity fasterentity$entity() {
         return this.entity;
     }
 
     @Override
-    public SectionPos fasterai$lastSectionPos() {
+    public SectionPos fasterentity$lastSectionPos() {
         return this.lastSectionPos;
     }
 
     @Override
-    public void fasterai$setLastSectionPos(SectionPos pos) {
+    public void fasterentity$setLastSectionPos(SectionPos pos) {
         this.lastSectionPos = pos;
     }
 
     @Override
-    public void fasterai$updatePlayers(List<ServerPlayer> players) {
+    public void fasterentity$updatePlayers(List<ServerPlayer> players) {
         this.updatePlayers(players);
     }
 
     @Override
-    public void fasterai$sendChanges() {
+    public void fasterentity$sendChanges() {
         this.serverEntity.sendChanges();
     }
 
     @Override
-    public boolean fasterai$shouldSendChanges() {
-        return ((ServerEntityDuck) this.serverEntity).fasterai$shouldSync();
+    public boolean fasterentity$shouldSendChanges() {
+        return ((ServerEntityDuck) this.serverEntity).fasterentity$shouldSync();
     }
 }

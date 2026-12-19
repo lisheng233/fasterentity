@@ -36,58 +36,58 @@ public abstract class GoalSelectorMixin {
     @Shadow @Final private Supplier<ProfilerFiller> profiler;
     @Shadow @Final private EnumSet<Goal.Flag> disabledFlags;
 
-    @Unique private WrappedGoal[] fasterai$cache = new WrappedGoal[0];
-    @Unique private boolean fasterai$cacheDirty = true;
-    @Unique private final WrappedGoal[] fasterai$locked = new WrappedGoal[4];
+    @Unique private WrappedGoal[] fasterentity$cache = new WrappedGoal[0];
+    @Unique private boolean fasterentity$cacheDirty = true;
+    @Unique private final WrappedGoal[] fasterentity$locked = new WrappedGoal[4];
 
     @Unique
-    private static int fasterai$flagsMask(WrappedGoal goal) {
+    private static int fasterentity$flagsMask(WrappedGoal goal) {
         // GoalMixin 在 Goal 上缓存 4 位掩码，setFlags 时失效；这里不再调用 getFlags()+4 次 EnumSet.contains
-        return ((GoalFlagsDuck) (Object) goal.getGoal()).fasterai$flagsMask();
+        return ((GoalFlagsDuck) (Object) goal.getGoal()).fasterentity$flagsMask();
     }
 
     @Unique
-    private WrappedGoal[] fasterai$goals() {
+    private WrappedGoal[] fasterentity$goals() {
         int size = this.availableGoals.size();
-        WrappedGoal[] goals = this.fasterai$cache;
-        if (!this.fasterai$cacheDirty && goals.length == size) {
+        WrappedGoal[] goals = this.fasterentity$cache;
+        if (!this.fasterentity$cacheDirty && goals.length == size) {
             return goals;
         }
         goals = this.availableGoals.toArray(new WrappedGoal[size]);
-        this.fasterai$cache = goals;
-        this.fasterai$cacheDirty = false;
+        this.fasterentity$cache = goals;
+        this.fasterentity$cacheDirty = false;
         return goals;
     }
 
     @Unique
-    private boolean fasterai$canReplaceAll(WrappedGoal candidate, int flagsMask) {
-        WrappedGoal[] locked = this.fasterai$locked;
+    private boolean fasterentity$canReplaceAll(WrappedGoal candidate, int flagsMask) {
+        WrappedGoal[] locked = this.fasterentity$locked;
         // 空槽对应原版 NO_GOAL（priority = Integer.MAX_VALUE、可打断）：candidate.priority < MAX 才可替换
-        if ((flagsMask & 1) != 0 && !fasterai$slotAllows(locked[0], candidate)) {
+        if ((flagsMask & 1) != 0 && !fasterentity$slotAllows(locked[0], candidate)) {
             return false;
         }
-        if ((flagsMask & 2) != 0 && !fasterai$slotAllows(locked[1], candidate)) {
+        if ((flagsMask & 2) != 0 && !fasterentity$slotAllows(locked[1], candidate)) {
             return false;
         }
-        if ((flagsMask & 4) != 0 && !fasterai$slotAllows(locked[2], candidate)) {
+        if ((flagsMask & 4) != 0 && !fasterentity$slotAllows(locked[2], candidate)) {
             return false;
         }
-        if ((flagsMask & 8) != 0 && !fasterai$slotAllows(locked[3], candidate)) {
+        if ((flagsMask & 8) != 0 && !fasterentity$slotAllows(locked[3], candidate)) {
             return false;
         }
         return true;
     }
 
     @Unique
-    private static boolean fasterai$slotAllows(WrappedGoal current, WrappedGoal candidate) {
+    private static boolean fasterentity$slotAllows(WrappedGoal current, WrappedGoal candidate) {
         return current == null ? candidate.getPriority() < Integer.MAX_VALUE : current.canBeReplacedBy(candidate);
     }
 
     @Unique
-    private void fasterai$tickRunningGoals(boolean all) {
+    private void fasterentity$tickRunningGoals(boolean all) {
         ProfilerFiller profilerFiller = this.profiler.get();
         profilerFiller.push("goalTick");
-        WrappedGoal[] goals = this.fasterai$goals();
+        WrappedGoal[] goals = this.fasterentity$goals();
         for (int i = 0; i < goals.length; i++) {
             WrappedGoal goal = goals[i];
             if (goal.isRunning() && (all || goal.requiresUpdateEveryTick())) {
@@ -98,39 +98,39 @@ public abstract class GoalSelectorMixin {
     }
 
     @Inject(method = "addGoal(ILnet/minecraft/world/entity/ai/goal/Goal;)V", at = @At("TAIL"))
-    private void fasterai$afterAddGoal(int priority, Goal goal, CallbackInfo ci) {
-        this.fasterai$cacheDirty = true;
+    private void fasterentity$afterAddGoal(int priority, Goal goal, CallbackInfo ci) {
+        this.fasterentity$cacheDirty = true;
     }
 
     @Inject(method = "removeGoal(Lnet/minecraft/world/entity/ai/goal/Goal;)V", at = @At("TAIL"))
-    private void fasterai$afterRemoveGoal(Goal goal, CallbackInfo ci) {
-        this.fasterai$cacheDirty = true;
+    private void fasterentity$afterRemoveGoal(Goal goal, CallbackInfo ci) {
+        this.fasterentity$cacheDirty = true;
     }
 
     @Inject(method = "removeAllGoals(Ljava/util/function/Predicate;)V", at = @At("TAIL"))
-    private void fasterai$afterRemoveAllGoals(Predicate<Goal> predicate, CallbackInfo ci) {
-        this.fasterai$cacheDirty = true;
+    private void fasterentity$afterRemoveAllGoals(Predicate<Goal> predicate, CallbackInfo ci) {
+        this.fasterentity$cacheDirty = true;
     }
 
     @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true)
-    private void fasterai$tick(CallbackInfo ci) {
+    private void fasterentity$tick(CallbackInfo ci) {
         if (!FeatureFlags.goalSelectorOptimization) {
             return;
         }
         ProfilerFiller profilerFiller = this.profiler.get();
         profilerFiller.push("goalCleanup");
 
-        WrappedGoal[] goals = this.fasterai$goals();
+        WrappedGoal[] goals = this.fasterentity$goals();
         int disabledMask = GoalFlagsDuck.computeMask(this.disabledFlags);
         for (int i = 0; i < goals.length; i++) {
             WrappedGoal goal = goals[i];
             if (goal.isRunning()
-                && ((fasterai$flagsMask(goal) & disabledMask) != 0 || !goal.canContinueToUse())) {
+                && ((fasterentity$flagsMask(goal) & disabledMask) != 0 || !goal.canContinueToUse())) {
                 goal.stop();
             }
         }
 
-        WrappedGoal[] locked = this.fasterai$locked;
+        WrappedGoal[] locked = this.fasterentity$locked;
         for (int i = 0; i < 4; i++) {
             if (locked[i] != null && !locked[i].isRunning()) {
                 locked[i] = null;
@@ -141,12 +141,12 @@ public abstract class GoalSelectorMixin {
         profilerFiller.push("goalUpdate");
 
         // canContinueToUse / stop 可能增删目标，重新取一次缓存数组
-        goals = this.fasterai$goals();
+        goals = this.fasterentity$goals();
         for (int i = 0; i < goals.length; i++) {
             WrappedGoal goal = goals[i];
             if (!goal.isRunning()) {
-                int flagsMask = fasterai$flagsMask(goal);
-                if ((flagsMask & disabledMask) != 0 || !fasterai$canReplaceAll(goal, flagsMask)) {
+                int flagsMask = fasterentity$flagsMask(goal);
+                if ((flagsMask & disabledMask) != 0 || !fasterentity$canReplaceAll(goal, flagsMask)) {
                     continue;
                 }
                 if (goal.canUse()) {
@@ -165,16 +165,16 @@ public abstract class GoalSelectorMixin {
         }
 
         profilerFiller.pop();
-        this.fasterai$tickRunningGoals(true);
+        this.fasterentity$tickRunningGoals(true);
         ci.cancel();
     }
 
     @Inject(method = "tickRunningGoals(Z)V", at = @At("HEAD"), cancellable = true)
-    private void fasterai$tickRunningGoals(boolean all, CallbackInfo ci) {
+    private void fasterentity$tickRunningGoals(boolean all, CallbackInfo ci) {
         if (!FeatureFlags.goalSelectorOptimization) {
             return;
         }
-        this.fasterai$tickRunningGoals(all);
+        this.fasterentity$tickRunningGoals(all);
         ci.cancel();
     }
 }

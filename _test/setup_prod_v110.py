@@ -3,8 +3,8 @@
 
 prod-test/ contains:
   - libraries/ copied from ../.audit/server/libraries
-  - mods/fasterai-1.1.0.jar only (no spark / other mods)
-  - config/fasterai-common.toml: threads=16, all optimizations on, maxRadius=64
+  - mods/fasterentity-1.1.0.jar only (no spark / other mods)
+  - config/fasterentity-common.toml: threads=16, all optimizations on, maxRadius=64
   - world/datapacks/stress: build_arena + spawn_all (1000 zombies + 50 res-V villagers)
     + spawn_brain (1000 res-V villagers + 50 zombies) + spawn_brain_calm (1000 villagers)
 """
@@ -21,15 +21,15 @@ from arena_layout import (  # noqa: E402
 
 PROD = BASE / "prod-test"
 AUDIT = BASE.parent / ".audit" / "server"
-JAR = BASE / "build" / "libs" / "fasterai-1.1.0.jar"
+JAR = BASE / "build" / "libs" / "fasterentity-1.1.0.jar"
 PACK_MCMETA = """{
   "pack": {
     "pack_format": 15,
-    "description": "FasterAI stress arena (48x48)"
+    "description": "FasterEntity stress arena (48x48)"
   }
 }
 """
-CONFIG_TOML = """# FasterAI test config: 16 worker threads, all optimizations on, maxRadius=64.
+CONFIG_TOML = """# FasterEntity test config: 16 worker threads, all optimizations on, maxRadius=64.
 [general]
 \tlogStartupStatus = true
 
@@ -120,7 +120,7 @@ def main():
         elif line.startswith("rcon.port="):
             line = "rcon.port=25576"
         elif line.startswith("rcon.password="):
-            line = "rcon.password=fasterai"
+            line = "rcon.password=fasterentity"
         key = line.split("=", 1)[0] if "=" in line and not line.startswith("#") else None
         if key:
             seen.add(key)
@@ -133,7 +133,7 @@ def main():
     (PROD / "mods").mkdir()
     shutil.copy2(JAR, PROD / "mods" / JAR.name)
     (PROD / "config").mkdir()
-    (PROD / "config" / "fasterai-common.toml").write_text(CONFIG_TOML, encoding="utf-8")
+    (PROD / "config" / "fasterentity-common.toml").write_text(CONFIG_TOML, encoding="utf-8")
 
     # datapack
     pack = PROD / "world" / "datapacks" / "stress"

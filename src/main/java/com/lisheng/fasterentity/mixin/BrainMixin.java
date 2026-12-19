@@ -61,33 +61,33 @@ public abstract class BrainMixin implements BrainDuck {
     @Shadow @Final private Set<Activity> activeActivities;
 
     // ---- 行为表扁平缓存（null 表示需要重建）----
-    @Unique private Activity[] fasterai$groupActivities;
-    @Unique private BehaviorControl[][] fasterai$groupBehaviors;
-    @Unique private int[] fasterai$groupOffsets;
-    @Unique private BehaviorControl[] fasterai$allBehaviors;
+    @Unique private Activity[] fasterentity$groupActivities;
+    @Unique private BehaviorControl[][] fasterentity$groupBehaviors;
+    @Unique private int[] fasterentity$groupOffsets;
+    @Unique private BehaviorControl[] fasterentity$allBehaviors;
     /** 运行中行为位图：按 allBehaviors 下标升序 tick，顺序与原版 getRunningBehaviors() 完全一致。 */
-    @Unique private long[] fasterai$runningBits;
+    @Unique private long[] fasterentity$runningBits;
     /** 每个 Activity 对应的分组下标数组（下标本身升序 = 原版遍历顺序）；Activity 不是枚举，用 IdentityHashMap。 */
-    @Unique private IdentityHashMap<Activity, int[]> fasterai$groupsByActivity;
+    @Unique private IdentityHashMap<Activity, int[]> fasterentity$groupsByActivity;
 
     // ---- startEachNonRunningBehavior 的复用暂存（仅服务端主线程）----
-    @Unique private int[][] fasterai$activeLists = new int[4][];
-    @Unique private int[] fasterai$activePtrs = new int[4];
+    @Unique private int[][] fasterentity$activeLists = new int[4][];
+    @Unique private int[] fasterentity$activePtrs = new int[4];
 
     /** 只记录 timeToLive != Long.MAX_VALUE 的记忆；值为对应的 ExpirableValue 实例，用于校验 map 是否被绕过修改。 */
-    @Unique private IdentityHashMap<MemoryModuleType<?>, ExpirableValue<?>> fasterai$expiring;
+    @Unique private IdentityHashMap<MemoryModuleType<?>, ExpirableValue<?>> fasterentity$expiring;
 
     /** 记忆内容版本号：任一记忆写入/清空/过期擦除时递增，供 Behavior.hasRequiredMemories 条件缓存失效。 */
-    @Unique private int fasterai$memoryVersion;
+    @Unique private int fasterentity$memoryVersion;
 
     @Override
-    public boolean fasterai$hasAiBehaviorTable() {
+    public boolean fasterentity$hasAiBehaviorTable() {
         return !this.availableBehaviorsByPriority.isEmpty() || !this.sensors.isEmpty();
     }
 
     @Override
-    public int fasterai$getMemoryVersion() {
-        return this.fasterai$memoryVersion;
+    public int fasterentity$getMemoryVersion() {
+        return this.fasterentity$memoryVersion;
     }
 
     // ------------------------------------------------------------------
@@ -96,7 +96,7 @@ public abstract class BrainMixin implements BrainDuck {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Unique
-    private void fasterai$rebuildBehaviorCache() {
+    private void fasterentity$rebuildBehaviorCache() {
         ArrayList<Activity> groupActivities = new ArrayList<>();
         ArrayList<BehaviorControl[]> groupBehaviors = new ArrayList<>();
         ArrayList<Integer> groupOffsets = new ArrayList<>();
@@ -118,15 +118,15 @@ public abstract class BrainMixin implements BrainDuck {
                 }
             }
         }
-        this.fasterai$groupActivities = groupActivities.toArray(new Activity[0]);
-        this.fasterai$groupBehaviors = groupBehaviors.toArray(new BehaviorControl[0][]);
+        this.fasterentity$groupActivities = groupActivities.toArray(new Activity[0]);
+        this.fasterentity$groupBehaviors = groupBehaviors.toArray(new BehaviorControl[0][]);
         int[] offsets = new int[groupOffsets.size()];
         for (int i = 0; i < offsets.length; i++) {
             offsets[i] = groupOffsets.get(i);
         }
-        this.fasterai$groupOffsets = offsets;
+        this.fasterentity$groupOffsets = offsets;
         BehaviorControl[] allArr = all.toArray(new BehaviorControl[0]);
-        this.fasterai$allBehaviors = allArr;
+        this.fasterentity$allBehaviors = allArr;
         // 重建运行中行为位图：保留重建前已经 RUNNING 的行为
         long[] bits = new long[(allArr.length + 63) >>> 6];
         for (int i = 0; i < allArr.length; i++) {
@@ -134,11 +134,11 @@ public abstract class BrainMixin implements BrainDuck {
                 bits[i >>> 6] |= 1L << (i & 63);
             }
         }
-        this.fasterai$runningBits = bits;
+        this.fasterentity$runningBits = bits;
 
         // 按活动建立「分组下标」索引：每 tick 只访问 activeActivities 对应的分组，且按下标升序
         // 合并后与直接扫描全部分组再 activeActivities.contains 的顺序完全一致。
-        Activity[] activities = this.fasterai$groupActivities;
+        Activity[] activities = this.fasterentity$groupActivities;
         IdentityHashMap<Activity, int[]> counts = new IdentityHashMap<>();
         for (Activity activity : activities) {
             int[] c = counts.get(activity);
@@ -159,22 +159,22 @@ public abstract class BrainMixin implements BrainDuck {
             int[] fill = counts.get(activity);
             byActivity.get(activity)[fill[0]++] = g;
         }
-        this.fasterai$groupsByActivity = byActivity;
+        this.fasterentity$groupsByActivity = byActivity;
     }
 
     @Unique
-    private void fasterai$invalidateBehaviorCache() {
-        this.fasterai$groupActivities = null;
-        this.fasterai$groupBehaviors = null;
-        this.fasterai$groupOffsets = null;
-        this.fasterai$allBehaviors = null;
-        this.fasterai$groupsByActivity = null;
-        this.fasterai$runningBits = null;
+    private void fasterentity$invalidateBehaviorCache() {
+        this.fasterentity$groupActivities = null;
+        this.fasterentity$groupBehaviors = null;
+        this.fasterentity$groupOffsets = null;
+        this.fasterentity$allBehaviors = null;
+        this.fasterentity$groupsByActivity = null;
+        this.fasterentity$runningBits = null;
     }
 
     @Unique
-    private void fasterai$markRunning(int index) {
-        long[] bits = this.fasterai$runningBits;
+    private void fasterentity$markRunning(int index) {
+        long[] bits = this.fasterentity$runningBits;
         if (bits != null) {
             int w = index >>> 6;
             if (w < bits.length) {
@@ -184,34 +184,34 @@ public abstract class BrainMixin implements BrainDuck {
     }
 
     @Inject(method = "addActivityAndRemoveMemoriesWhenStopped", at = @At("TAIL"))
-    private void fasterai$afterAddActivity(Activity activity, com.google.common.collect.ImmutableList<?> behaviors,
+    private void fasterentity$afterAddActivity(Activity activity, com.google.common.collect.ImmutableList<?> behaviors,
                                            Set<?> requirements, Set<?> memoriesToErase, CallbackInfo ci) {
-        this.fasterai$invalidateBehaviorCache();
+        this.fasterentity$invalidateBehaviorCache();
     }
 
     @Inject(method = "removeAllBehaviors", at = @At("TAIL"))
-    private void fasterai$afterRemoveAllBehaviors(CallbackInfo ci) {
-        this.fasterai$invalidateBehaviorCache();
+    private void fasterentity$afterRemoveAllBehaviors(CallbackInfo ci) {
+        this.fasterentity$invalidateBehaviorCache();
     }
 
     /** Forge 的 BrainBuilder 直接改 availableBehaviorsByPriority，不经过 addActivity* 方法；这里同样失效缓存。 */
     @Inject(method = "copyFromBuilder", at = @At("TAIL"), require = 0, remap = false)
-    private void fasterai$afterCopyFromBuilder(net.minecraftforge.common.util.BrainBuilder<?> builder, CallbackInfo ci) {
-        this.fasterai$invalidateBehaviorCache();
+    private void fasterentity$afterCopyFromBuilder(net.minecraftforge.common.util.BrainBuilder<?> builder, CallbackInfo ci) {
+        this.fasterentity$invalidateBehaviorCache();
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "tickEachRunningBehavior", at = @At("HEAD"), cancellable = true)
-    private void fasterai$tickEachRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {
+    private void fasterentity$tickEachRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
             return;
         }
-        BehaviorControl[] all = this.fasterai$allBehaviors;
+        BehaviorControl[] all = this.fasterentity$allBehaviors;
         if (all == null) {
-            this.fasterai$rebuildBehaviorCache();
-            all = this.fasterai$allBehaviors;
+            this.fasterentity$rebuildBehaviorCache();
+            all = this.fasterentity$allBehaviors;
         }
-        long[] bits = this.fasterai$runningBits;
+        long[] bits = this.fasterentity$runningBits;
         if (bits == null) {
             bits = new long[(all.length + 63) >>> 6];
             for (int i = 0; i < all.length; i++) {
@@ -219,10 +219,10 @@ public abstract class BrainMixin implements BrainDuck {
                     bits[i >>> 6] |= 1L << (i & 63);
                 }
             }
-            this.fasterai$runningBits = bits;
+            this.fasterentity$runningBits = bits;
         }
         if (BrainOptDiag.VERIFY) {
-            bits = this.fasterai$verifyRunningBits(all, bits);
+            bits = this.fasterentity$verifyRunningBits(all, bits);
         }
         long gameTime = level.getGameTime();
         for (int w = 0, wn = bits.length; w < wn; w++) {
@@ -252,16 +252,16 @@ public abstract class BrainMixin implements BrainDuck {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "startEachNonRunningBehavior", at = @At("HEAD"), cancellable = true)
-    private void fasterai$startEachNonRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {
+    private void fasterentity$startEachNonRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
             return;
         }
-        BehaviorControl[][] groups = this.fasterai$groupBehaviors;
+        BehaviorControl[][] groups = this.fasterentity$groupBehaviors;
         if (groups == null) {
-            this.fasterai$rebuildBehaviorCache();
-            groups = this.fasterai$groupBehaviors;
+            this.fasterentity$rebuildBehaviorCache();
+            groups = this.fasterentity$groupBehaviors;
         }
-        IdentityHashMap<Activity, int[]> byActivity = this.fasterai$groupsByActivity;
+        IdentityHashMap<Activity, int[]> byActivity = this.fasterentity$groupsByActivity;
         long gameTime = level.getGameTime();
 
         // 收集当前激活活动的分组列表（activeActivities 通常只有 1~2 个）
@@ -270,16 +270,16 @@ public abstract class BrainMixin implements BrainDuck {
             ci.cancel();
             return;
         }
-        if (this.fasterai$activeLists.length < needed) {
-            int cap = this.fasterai$activeLists.length;
+        if (this.fasterentity$activeLists.length < needed) {
+            int cap = this.fasterentity$activeLists.length;
             while (cap < needed) {
                 cap <<= 1;
             }
-            this.fasterai$activeLists = new int[cap][];
-            this.fasterai$activePtrs = new int[cap];
+            this.fasterentity$activeLists = new int[cap][];
+            this.fasterentity$activePtrs = new int[cap];
         }
-        int[][] activeLists = this.fasterai$activeLists;
-        int[] activePtrs = this.fasterai$activePtrs;
+        int[][] activeLists = this.fasterentity$activeLists;
+        int[] activePtrs = this.fasterentity$activePtrs;
         int activeCount = 0;
         for (Activity activity : this.activeActivities) {
             int[] list = byActivity.get(activity);
@@ -293,7 +293,7 @@ public abstract class BrainMixin implements BrainDuck {
             ci.cancel();
             return;
         }
-        int[] offsets = this.fasterai$groupOffsets;
+        int[] offsets = this.fasterentity$groupOffsets;
         if (activeCount == 1) {
             int[] list = activeLists[0];
             for (int k = 0, kn = list.length; k < kn; k++) {
@@ -304,7 +304,7 @@ public abstract class BrainMixin implements BrainDuck {
                     BehaviorControl behavior = behaviors[i];
                     if (behavior.getStatus() == Behavior.Status.STOPPED) {
                         if (behavior.tryStart(level, entity, gameTime)) {
-                            this.fasterai$markRunning(offset + i);
+                            this.fasterentity$markRunning(offset + i);
                         }
                     }
                 }
@@ -334,7 +334,7 @@ public abstract class BrainMixin implements BrainDuck {
                 BehaviorControl behavior = behaviors[i];
                 if (behavior.getStatus() == Behavior.Status.STOPPED) {
                     if (behavior.tryStart(level, entity, gameTime)) {
-                        this.fasterai$markRunning(offset + i);
+                        this.fasterentity$markRunning(offset + i);
                     }
                 }
             }
@@ -343,7 +343,7 @@ public abstract class BrainMixin implements BrainDuck {
     }
 
     @Unique
-    private long[] fasterai$verifyRunningBits(BehaviorControl[] all, long[] bits) {
+    private long[] fasterentity$verifyRunningBits(BehaviorControl[] all, long[] bits) {
         long[] expected = new long[bits.length];
         for (int i = 0; i < all.length; i++) {
             if (all[i].getStatus() == Behavior.Status.RUNNING) {
@@ -356,15 +356,15 @@ public abstract class BrainMixin implements BrainDuck {
     }
 
     @Inject(method = "stopAll", at = @At("TAIL"))
-    private void fasterai$afterStopAll(CallbackInfo ci) {
-        long[] bits = this.fasterai$runningBits;
+    private void fasterentity$afterStopAll(CallbackInfo ci) {
+        long[] bits = this.fasterentity$runningBits;
         if (bits != null) {
             Arrays.fill(bits, 0L);
         }
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void fasterai$useIdentityMemories(CallbackInfo ci) {
+    private void fasterentity$useIdentityMemories(CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization || this.memories instanceof IdentityHashMap) {
             return;
         }
@@ -379,10 +379,10 @@ public abstract class BrainMixin implements BrainDuck {
     // ------------------------------------------------------------------
 
     @Inject(method = "clearMemories", at = @At("TAIL"))
-    private void fasterai$clearTrackedMemories(CallbackInfo ci) {
-        this.fasterai$memoryVersion++;
-        if (this.fasterai$expiring != null) {
-            this.fasterai$expiring.clear();
+    private void fasterentity$clearTrackedMemories(CallbackInfo ci) {
+        this.fasterentity$memoryVersion++;
+        if (this.fasterentity$expiring != null) {
+            this.fasterentity$expiring.clear();
         }
     }
 
@@ -391,10 +391,10 @@ public abstract class BrainMixin implements BrainDuck {
      * 在 TAIL 读取 memories 的最终值（而不是入参，因为空集合会被递归擦除），同步追踪表。
      */
     @Inject(method = "setMemoryInternal", at = @At("TAIL"))
-    private void fasterai$trackExpiringMemory(MemoryModuleType<?> type, Optional<? extends ExpirableValue<?>> value,
+    private void fasterentity$trackExpiringMemory(MemoryModuleType<?> type, Optional<? extends ExpirableValue<?>> value,
                                               CallbackInfo ci) {
-        this.fasterai$memoryVersion++;
-        IdentityHashMap<MemoryModuleType<?>, ExpirableValue<?>> tracked = this.fasterai$expiring;
+        this.fasterentity$memoryVersion++;
+        IdentityHashMap<MemoryModuleType<?>, ExpirableValue<?>> tracked = this.fasterentity$expiring;
         if (tracked == null) {
             return; // 首次 forgetOutdatedMemories 时从 memories 全量建立
         }
@@ -410,14 +410,14 @@ public abstract class BrainMixin implements BrainDuck {
     }
 
     @Inject(method = "forgetOutdatedMemories", at = @At("HEAD"), cancellable = true)
-    private void fasterai$forgetOutdatedMemories(CallbackInfo ci) {
+    private void fasterentity$forgetOutdatedMemories(CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
             return;
         }
-        IdentityHashMap<MemoryModuleType<?>, ExpirableValue<?>> tracked = this.fasterai$expiring;
+        IdentityHashMap<MemoryModuleType<?>, ExpirableValue<?>> tracked = this.fasterentity$expiring;
         if (tracked == null) {
             tracked = new IdentityHashMap<>();
-            this.fasterai$expiring = tracked;
+            this.fasterentity$expiring = tracked;
             for (Map.Entry<MemoryModuleType<?>, Optional<? extends ExpirableValue<?>>> entry : this.memories.entrySet()) {
                 Optional<? extends ExpirableValue<?>> optional = entry.getValue();
                 if (optional != null && optional.isPresent()) {
@@ -443,7 +443,7 @@ public abstract class BrainMixin implements BrainDuck {
             if (expirable.hasExpired()) {
                 // 与原版等价：过期从 memories 擦除（原版还会对已擦除对象 tick 一次，不影响任何可观察状态）
                 this.memories.put(type, Optional.empty());
-                this.fasterai$memoryVersion++;
+                this.fasterentity$memoryVersion++;
                 iterator.remove();
             } else {
                 expirable.tick();

@@ -6,20 +6,20 @@
             <- 138.1% �� net.minecraft.world.entity.ai.village.poi.PoiManager$$Lambda$7276/0x000001353df178f8.apply
   5.72%       2080 ms  net.minecraft.world.level.BlockCollisions.computeNext
             <- 120.4% �� com.google.common.collect.AbstractIterator.tryToComputeNext
-  5.06%       1840 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$startEachNonRunningBehavior
+  5.06%       1840 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterentity$startEachNonRunningBehavior
             <- 793.2% �� net.minecraft.world.entity.ai.Brain.Brain.startEachNonRunningBehavior
   4.50%       1635 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.checkNeighbourBlocks
             <- 110.7% �� net.minecraft.world.level.pathfinder.WalkNodeEvaluator.WalkNodeEvaluator.getBlockPathTypeStatic
-  3.68%       1340 ms  com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
-            <- 459.3% �� com.lisheng.fasterai.ai.EntityDistanceSorter.mergeSort
-            <- 100.0% �� com.lisheng.fasterai.ai.EntityDistanceSorter.sortByDistanceSquared
+  3.68%       1340 ms  com.lisheng.fasterentity.ai.EntityDistanceSorter.mergeSort
+            <- 459.3% �� com.lisheng.fasterentity.ai.EntityDistanceSorter.mergeSort
+            <- 100.0% �� com.lisheng.fasterentity.ai.EntityDistanceSorter.sortByDistanceSquared
   3.38%       1230 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
             <-  94.7% �� net.minecraft.world.level.chunk.storage.SectionStorage.SectionStorage.get
             <-   4.1% �� net.minecraft.world.level.entity.EntitySectionStorage.EntitySectionStorage.forEachAccessibleNonEmptySection
             <-   0.8% �� net.minecraft.world.level.entity.PersistentEntitySectionManager.PersistentEntitySectionManager.canPositionTick
   2.98%       1085 ms  net.minecraft.world.level.Level.Level.lambda$getEntities$2
             <- 100.0% �� net.minecraft.world.level.Level$$Lambda$7315/0x000001353df22120.AbortableIterationConsumer.accept
-  2.47%        900 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterai$tickEachRunningBehavior
+  2.47%        900 ms  net.minecraft.world.entity.ai.Brain.handler$zza000$fasterentity$tickEachRunningBehavior
             <- 212.8% �� net.minecraft.world.entity.ai.Brain.Brain.tickEachRunningBehavior
   2.45%        890 ms  net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger
             <- 112.4% �� net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder$PureMemory$1.BehaviorBuilder$TriggerWrapper$1.tryTrigger

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""FasterAI paired OFF/ON trials in the 秽灾宗门 scenario (full modpack, dedicated server).
+"""FasterEntity paired OFF/ON trials in the 秽灾宗门 scenario (full modpack, dedicated server).
 
 Each trial restores hy_server/world from hy_server/world_base (shengdi sect built, walls removed,
 huizai overworld level 7, 2 cultivators on the floor), then starts the Forge 47.4.23 server,
 summons 256 xiesui + 64 huiwang + 2 nodes (NodeLevel 7) on the south side, warms 160 ticks,
-samples /fasterai perf 5 x 2.5 s, and records status.
+samples /fasterentity perf 5 x 2.5 s, and records status.
 """
 import json
 import re
@@ -39,7 +39,7 @@ class Rcon:
         while time.time() < deadline:
             try:
                 self.s = socket.create_connection(("127.0.0.1", 25576), timeout=5)
-                p = b"fasterai"
+                p = b"fasterentity"
                 self.s.sendall(struct.pack("<iii", len(p) + 10, 1, 3) + p + b"\x00\x00")
                 rid, _, _ = self._recv()
                 if rid != -1:
@@ -129,11 +129,11 @@ def restore_world():
 
 
 def apply_mode(rc, fa_on):
-    rc.cmd("fasterai resetflags")
-    rc.cmd("fasterai toggle los 1")
+    rc.cmd("fasterentity resetflags")
+    rc.cmd("fasterentity toggle los 1")
     if not fa_on:
         for f in OFF_TOGGLES:
-            rc.cmd(f"fasterai toggle {f} false")
+            rc.cmd(f"fasterentity toggle {f} false")
 
 
 def wait_ready(proc, log_path, timeout=120.0):
@@ -166,13 +166,13 @@ def run_trial(label, fa_on, samples=5, interval=2.5, warmup_ticks=160):
         proc.kill()
         log_f.close()
         raise RuntimeError(f"server startup failed for {label}")
-    log(f"\n=== [{label}] fasterai_on={fa_on} startup={time.monotonic()-t0:.1f}s ===")
+    log(f"\n=== [{label}] fasterentity_on={fa_on} startup={time.monotonic()-t0:.1f}s ===")
     try:
         apply_mode(rc, fa_on)
-        rc.cmd("fasterai stats reset")
+        rc.cmd("fasterentity stats reset")
         rc.cmd("time set 18000")
         rc.cmd("weather clear")
-        st0 = parse_status(rc.cmd("fasterai status"))
+        st0 = parse_status(rc.cmd("fasterentity status"))
         log(f"  flags: {st0.get('flags')}")
         before = {"xiesui": count(rc, "yvanchuhuizai:xiesui"), "huiwang": count(rc, "yvanchuhuizai:huiwang"),
                   "node": count(rc, "yvanchuhuizai:huizai_node"), "cultivator": count(rc, "diguoshidai:zhengdao_xiushi")}
@@ -185,13 +185,13 @@ def run_trial(label, fa_on, samples=5, interval=2.5, warmup_ticks=160):
                        "node": count(rc, "yvanchuhuizai:huizai_node"), "cultivator": count(rc, "diguoshidai:zhengdao_xiushi")}
         log(f"  after spawn: {after_spawn}")
 
-        first = parse_perf(rc.cmd("fasterai perf"))
+        first = parse_perf(rc.cmd("fasterentity perf"))
         start_tick = first["tick"] if first else 0
         warm_start = time.monotonic()
         perf = first
         while True:
             time.sleep(1.0)
-            perf = parse_perf(rc.cmd("fasterai perf"))
+            perf = parse_perf(rc.cmd("fasterentity perf"))
             if perf and perf["tick"] - start_tick >= warmup_ticks:
                 break
             if time.monotonic() - warm_start > 60.0:
@@ -207,11 +207,11 @@ def run_trial(label, fa_on, samples=5, interval=2.5, warmup_ticks=160):
         for i in range(samples):
             time.sleep(interval)
             ts = time.monotonic()
-            p = parse_perf(rc.cmd("fasterai perf"))
+            p = parse_perf(rc.cmd("fasterentity perf"))
             out.append((ts, p))
             if p:
                 log(f"    s{i+1}: tick={p['tick']} avg={p['avg']:.2f} p50={p['p50']:.2f} p95={p['p95']:.2f} max={p['max']:.2f}")
-        end_status = parse_status(rc.cmd("fasterai status"))
+        end_status = parse_status(rc.cmd("fasterentity status"))
         end_counts = {"xiesui": count(rc, "yvanchuhuizai:xiesui"), "huiwang": count(rc, "yvanchuhuizai:huiwang"),
                       "node": count(rc, "yvanchuhuizai:huizai_node"), "cultivator": count(rc, "diguoshidai:zhengdao_xiushi")}
         valid = [(t, p) for t, p in out if p]
@@ -222,7 +222,7 @@ def run_trial(label, fa_on, samples=5, interval=2.5, warmup_ticks=160):
         p50 = sum(p["p50"] for _, p in valid) / len(valid)
         p95 = sum(p["p95"] for _, p in valid) / len(valid)
         mx = max(p["max"] for _, p in valid)
-        rec = {"label": label, "fasterai_on": fa_on, "avg": round(avg, 2), "p50": round(p50, 2),
+        rec = {"label": label, "fasterentity_on": fa_on, "avg": round(avg, 2), "p50": round(p50, 2),
                "p95": round(p95, 2), "max": round(mx, 2), "real_tps": round(tps, 2),
                "before": before, "after_spawn": after_spawn, "mid": mid_counts, "end": end_counts,
                "flags": end_status.get("flags"), "submitted": end_status.get("submitted"),
@@ -271,8 +271,8 @@ def main():
             recs.append(run_trial(label, on))
         except Exception as e:  # noqa: BLE001
             log(f"TRIAL {label} FAILED: {e!r}")
-    off = [r for r in recs if not r["fasterai_on"]]
-    on = [r for r in recs if r["fasterai_on"]]
+    off = [r for r in recs if not r["fasterentity_on"]]
+    on = [r for r in recs if r["fasterentity_on"]]
     if off and on:
         off_avg = sum(r["avg"] for r in off) / len(off)
         on_avg = sum(r["avg"] for r in on) / len(on)

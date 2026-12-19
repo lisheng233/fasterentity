@@ -2,7 +2,7 @@
 """A/B test for Brain optimizations on a running production server.
 
 Uses the datapack function stress:spawn_brain (1000 Resistance-V villagers + 50 zombies,
-which makes Brain.tick / sensors the dominant workload). Toggles only FasterAI's
+which makes Brain.tick / sensors the dominant workload). Toggles only FasterEntity's
 ai.brainOptimization (async pathfinding / GoalSelector stay on).
 """
 import json
@@ -20,13 +20,13 @@ OUT_JSONL = BASE / "_test" / "brain_ab_results.jsonl"
 
 
 def run_trial(rc, label, brain_on, samples, interval, warmup_ticks):
-    rc.cmd("fasterai resetflags")
+    rc.cmd("fasterentity resetflags")
     if not brain_on:
-        rc.cmd("fasterai toggle brain false")
+        rc.cmd("fasterentity toggle brain false")
     rc.cmd("time set 18000")
     if not cleanup_entities(rc):
         print(f"  WARN [{label}] old entities remain", flush=True)
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
     t0 = time.monotonic()
     resp = rc.cmd("function stress:spawn_brain")
     time.sleep(0.6)
@@ -34,13 +34,13 @@ def run_trial(rc, label, brain_on, samples, interval, warmup_ticks):
     nz = entity_count(rc, "@e[type=zombie]")
     print(f"  [{label}] spawn {time.monotonic()-t0:.2f}s villagers={nv} zombies={nz} {resp.strip()[:50]}", flush=True)
 
-    first = parse_perf(rc.cmd("fasterai perf"))
+    first = parse_perf(rc.cmd("fasterentity perf"))
     start_tick = first["tick"] if first else 0
     warm_start = time.monotonic()
     perf = first
     while True:
         time.sleep(1.0)
-        perf = parse_perf(rc.cmd("fasterai perf"))
+        perf = parse_perf(rc.cmd("fasterentity perf"))
         if perf and perf["tick"] - start_tick >= warmup_ticks:
             break
         if time.monotonic() - warm_start > 120.0:
@@ -53,13 +53,13 @@ def run_trial(rc, label, brain_on, samples, interval, warmup_ticks):
     for i in range(samples):
         time.sleep(interval)
         ts = time.monotonic()
-        p = parse_perf(rc.cmd("fasterai perf"))
+        p = parse_perf(rc.cmd("fasterentity perf"))
         out.append((ts, p))
         if p:
             print(f"    [{label}] s{i+1}: tick={p['tick']} avg={p['avg']:.2f} p50={p['p50']:.2f} "
                   f"p95={p['p95']:.2f} max={p['max']:.2f}", flush=True)
 
-    status = parse_status(rc.cmd("fasterai status"))
+    status = parse_status(rc.cmd("fasterentity status"))
     nv_end = entity_count(rc, "@e[type=villager]")
     nz_end = entity_count(rc, "@e[type=zombie]")
     valid = [(t, p) for t, p in out if p]

@@ -1,7 +1,7 @@
 package com.lisheng.fasterentity;
 
 import com.lisheng.fasterentity.async.AsyncPathExecutor;
-import com.lisheng.fasterentity.config.FasterAiConfig;
+import com.lisheng.fasterentity.config.FasterEntityConfig;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import com.lisheng.fasterentity.diag.PathStats;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -11,7 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * FasterAI —— Minecraft 1.20.1 Forge 生物 AI 加速模组。
+ * FasterEntity —— Minecraft 1.20.1 Forge 生物 AI 加速模组。
  *
  * <p>两条主线：
  * <ul>
@@ -21,14 +21,14 @@ import org.slf4j.LoggerFactory;
  *
  * @author lisheng233, deepseek
  */
-@Mod(FasterAi.MODID)
-public class FasterAi {
+@Mod(FasterEntity.MODID)
+public class FasterEntity {
 
-    public static final String MODID = "fasterai";
+    public static final String MODID = "fasterentity";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
-    public FasterAi() {
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, FasterAiConfig.SPEC);
+    public FasterEntity() {
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, FasterEntityConfig.SPEC);
         // 配置此时尚未加载，applyConfig 会落回默认值；真正的同步发生在 ModEvents 的加载/重载事件里
         FeatureFlags.applyConfig();
     }
@@ -39,7 +39,7 @@ public class FasterAi {
         if (!FeatureFlags.logStartupStatus) {
             return;
         }
-        LOGGER.info("[fasterai] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} threads={} (auto={})"
+        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} threads={} (auto={})"
                 + " maxRadius={} maxStaleTicks={} maxSnapshotSections={} maxPending={} verifyAlways={}",
             trigger,
             FeatureFlags.goalSelectorOptimization,
@@ -64,11 +64,11 @@ public class FasterAi {
             FeatureFlags.asyncMaxPendingTasks,
             FeatureFlags.asyncVerifyAlways);
         if (FeatureFlags.asyncPathfinding) {
-            LOGGER.info("[fasterai] 异步寻路已启用：工作线程池 {} 线程；大脑生物、非原版寻路器、世界边界附近、"
+            LOGGER.info("[fasterentity] 异步寻路已启用：工作线程池 {} 线程；大脑生物、非原版寻路器、世界边界附近、"
                 + "大半径/大快照/满队列请求自动回退原版同步寻路", FeatureFlags.resolveWorkerThreads());
         } else {
-            LOGGER.info("[fasterai] 异步寻路关闭：全部寻路走原版同步实现；算法优化项仍按上方开关生效");
+            LOGGER.info("[fasterentity] 异步寻路关闭：全部寻路走原版同步实现；算法优化项仍按上方开关生效");
         }
-        LOGGER.info("[fasterai] 当前统计：{}", PathStats.summaryLine());
+        LOGGER.info("[fasterentity] 当前统计：{}", PathStats.summaryLine());
     }
 }

@@ -1,5 +1,5 @@
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
-WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor (file:/D:/programs/coding/yvanchu/1.20.1fasterai/_test/hy_server/mods/spark-1.10.53-forge.jar)
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor (file:/D:/programs/coding/yvanchu/1.20.1fasterentity/_test/hy_server/mods/spark-1.10.53-forge.jar)
 WARNING: Please consider reporting this to the maintainers of class me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor
 WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
 threads=38 timeWindows=1
@@ -94,7 +94,7 @@ threads=38 timeWindows=1
             <- 6366.7% �� net.minecraftforge.eventbus.EventBus$$Lambda$4013/0x000001f6d9b86aa8.invoke
   0.18%         45 ms  net.minecraft.server.level.DistanceManager$ChunkTicketTracker.runDistanceUpdates
             <- 100.0% �� net.minecraft.server.level.DistanceManager.runAllUpdates
-  0.16%         40 ms  net.minecraft.world.level.BlockCollisions.handler$zih000$fasterai$computeNext
+  0.16%         40 ms  net.minecraft.world.level.BlockCollisions.handler$zih000$fasterentity$computeNext
             <- 125.0% �� net.minecraft.world.level.BlockCollisions.computeNext
   0.16%         40 ms  net.minecraftforge.common.extensions.IForgeBlockState.getBlockPathType
             <- 100.0% �� net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getBlockPathTypeRaw

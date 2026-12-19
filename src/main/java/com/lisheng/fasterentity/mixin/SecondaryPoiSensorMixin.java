@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SecondaryPoiSensorMixin {
 
     @Inject(method = "doTick", at = @At("HEAD"), cancellable = true)
-    private void fasterai$skipEmptySecondaryPoi(ServerLevel level, Villager villager, CallbackInfo ci) {
+    private void fasterentity$skipEmptySecondaryPoi(ServerLevel level, Villager villager, CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
             return;
         }

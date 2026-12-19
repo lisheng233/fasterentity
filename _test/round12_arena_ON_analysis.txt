@@ -2,7 +2,7 @@ threads=25 timeWindows=2
 
 === threads (attributed wall ms) ===
     459310 ms   31.08%  Worker-Main (x23)
-    319520 ms   21.62%  FasterAI-Path (x16)
+    319520 ms   21.62%  FasterEntity-Path (x16)
     139790 ms    9.46%  modloading-worker (x7)
     119775 ms    8.11%  spark-java-sampler-0 (x6)
      59910 ms    4.05%  IO-Worker (x3)
@@ -28,15 +28,15 @@ threads=25 timeWindows=2
 --- TOP SELF (+ �����߹���) ---
  69.60%      13900 ms  jdk.internal.misc.Unsafe.park
             <- 100.0% �� java.util.concurrent.locks.LockSupport.parkNanos
-  2.65%        530 ms  net.minecraft.world.level.BlockCollisions.handler$zzb000$fasterai$computeNext
+  2.65%        530 ms  net.minecraft.world.level.BlockCollisions.handler$zzb000$fasterentity$computeNext
             <- 116.0% �� net.minecraft.world.level.BlockCollisions.computeNext
-  1.95%        390 ms  net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
-            <- 132.1% �� net.minecraft.world.level.entity.EntitySection.handler$zzf000$fasterai$getEntitiesFast
+  1.95%        390 ms  net.minecraft.world.level.entity.EntitySection.fasterentity$tryQueryIndexed
+            <- 132.1% �� net.minecraft.world.level.entity.EntitySection.handler$zzf000$fasterentity$getEntitiesFast
   1.23%        245 ms  net.minecraft.world.level.chunk.PalettedContainer.copy
             <- 100.0% �� com.lisheng.fasterentity.async.PathSnapshot.capture
   1.05%        210 ms  net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase.getCollisionShape
             <- 102.4% �� net.minecraft.world.level.ClipContext$Block$$Lambda$7265/0x000001e987f1f110.get
-            <-  21.4% �� net.minecraft.world.level.BlockCollisions.handler$zzb000$fasterai$computeNext
+            <-  21.4% �� net.minecraft.world.level.BlockCollisions.handler$zzb000$fasterentity$computeNext
   0.80%        160 ms  jdk.internal.misc.Unsafe.allocateInstance
             <- 100.0% �� java.lang.invoke.DirectMethodHandle.allocateInstance
   0.78%        155 ms  net.minecraft.world.phys.shapes.VoxelShape.get
@@ -48,9 +48,9 @@ threads=25 timeWindows=2
             <- 130.0% �� net.minecraft.world.entity.LivingEntity.isPushable
             <-  56.7% �� net.minecraft.world.entity.LivingEntity.handleOnClimbable
   0.65%        130 ms  com.lisheng.fasterentity.async.AsyncPathManager.onNavigationTickOrQuery
-            <-  73.1% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterai$beforeIsDone
-            <-  26.9% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterai$beforeTick
-  0.65%        130 ms  net.minecraft.world.entity.Entity.handler$zze000$fasterai$skipFluidScanWhenDry
+            <-  73.1% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterentity$beforeIsDone
+            <-  26.9% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterentity$beforeTick
+  0.65%        130 ms  net.minecraft.world.entity.Entity.handler$zze000$fasterentity$skipFluidScanWhenDry
             <- 100.0% �� net.minecraft.world.entity.Entity.updateFluidHeightAndDoFluidPushing
   0.58%        115 ms  net.minecraft.world.phys.shapes.VoxelShape.isEmpty
             <-  60.9% �� net.minecraft.world.phys.shapes.VoxelShape.collideX
@@ -66,7 +66,7 @@ threads=25 timeWindows=2
             <- 433.3% �� net.minecraftforge.event.ForgeEventFactory.onPreServerTick
             <-  47.6% �� net.minecraftforge.event.ForgeEventFactory.onPreLevelTick
   0.48%         95 ms  net.minecraft.world.entity.Entity.getFeetBlockState
-            <- 100.0% �� net.minecraft.world.entity.LivingEntity.handler$zzl000$fasterai$onClimbableCached
+            <- 100.0% �� net.minecraft.world.entity.LivingEntity.handler$zzl000$fasterentity$onClimbableCached
   0.43%         85 ms  java.util.ImmutableCollections$SetN.probe
             <- 100.0% �� java.util.ImmutableCollections$SetN.contains
   0.40%         80 ms  me.lucko.spark.forge.__ForgeTickReporter_onTick_TickEvent.invoke
@@ -80,7 +80,7 @@ threads=25 timeWindows=2
   0.38%         75 ms  net.minecraft.world.item.enchantment.Enchantment.getSlotItems
             <- 140.0% �� net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentLevel
   0.38%         75 ms  net.minecraft.world.entity.ai.goal.WrappedGoal.requiresUpdateEveryTick
-            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.fasterai$tickRunningGoals
+            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.fasterentity$tickRunningGoals
   0.33%         65 ms  net.minecraft.world.entity.LivingEntity.baseTick
             <- 876.9% �� net.minecraft.world.entity.Mob.baseTick
   0.33%         65 ms  net.minecraft.server.MinecraftServer.runServer

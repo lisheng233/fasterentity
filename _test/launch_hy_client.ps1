@@ -5,7 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $pack = 'D:\programs\mc\.minecraft\versions\The Immortal Path Of Yvanchu 1.20.1-1.0pre'
-$gameDir = 'D:\programs\coding\yvanchu\1.20.1fasterai\_test\huizai_client'
+$gameDir = 'D:\programs\coding\yvanchu\1.20.1fasterentity\_test\huizai_client'
 $libraries = 'D:\programs\mc\.minecraft\libraries'
 $assets = 'D:\programs\mc\.minecraft\assets'
 $versionName = (Split-Path $pack -Leaf)

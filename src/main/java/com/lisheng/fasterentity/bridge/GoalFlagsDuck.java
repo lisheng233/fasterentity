@@ -11,7 +11,7 @@ import java.util.EnumSet;
 public interface GoalFlagsDuck {
 
     /** 返回 4 位掩码：bit0=MOVE, bit1=LOOK, bit2=JUMP, bit3=TARGET。 */
-    int fasterai$flagsMask();
+    int fasterentity$flagsMask();
 
     static int computeMask(EnumSet<Goal.Flag> flags) {
         int mask = 0;

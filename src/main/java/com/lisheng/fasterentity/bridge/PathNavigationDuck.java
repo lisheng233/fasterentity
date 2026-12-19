@@ -11,47 +11,47 @@ import net.minecraft.world.level.pathfinder.PathFinder;
 
 /**
  * 由 {@code PathNavigationMixin} 实现，供异步寻路管理器访问导航器的受保护/私有状态。
- * 方法名带 fasterai$ 前缀，避免与其它模组的 duck interface 冲突。
+ * 方法名带 fasterentity$ 前缀，避免与其它模组的 duck interface 冲突。
  */
 public interface PathNavigationDuck {
 
-    boolean fasterai$canUpdatePath();
+    boolean fasterentity$canUpdatePath();
 
-    void fasterai$resetStuckTimeout();
+    void fasterentity$resetStuckTimeout();
 
-    Level fasterai$getLevel();
+    Level fasterentity$getLevel();
 
-    Mob fasterai$getMob();
+    Mob fasterentity$getMob();
 
-    Path fasterai$getPath();
+    Path fasterentity$getPath();
 
-    PathFinder fasterai$getPathFinder();
+    PathFinder fasterentity$getPathFinder();
 
-    NodeEvaluator fasterai$getNodeEvaluator();
+    NodeEvaluator fasterentity$getNodeEvaluator();
 
-    float fasterai$getMaxVisitedNodesMultiplier();
+    float fasterentity$getMaxVisitedNodesMultiplier();
 
-    BlockPos fasterai$getTargetPos();
+    BlockPos fasterentity$getTargetPos();
 
-    void fasterai$setTargetAndReach(BlockPos target, int reachRange);
+    void fasterentity$setTargetAndReach(BlockPos target, int reachRange);
 
     /** 把一条已算好的路径设为当前路径，并按原版 createPath 收尾（targetPos / reachRange / resetStuckTimeout）。 */
-    void fasterai$applyResolvedPath(Path path, int reachRange);
+    void fasterentity$applyResolvedPath(Path path, int reachRange);
 
     /** 自动应用请求最终无路径时，与原版 moveTo(null, speed) 一致地清空当前路径。 */
-    void fasterai$clearPath();
+    void fasterentity$clearPath();
 
-    AsyncPathRequest fasterai$getPending();
+    AsyncPathRequest fasterentity$getPending();
 
-    void fasterai$setPending(AsyncPathRequest request);
+    void fasterentity$setPending(AsyncPathRequest request);
 
-    boolean fasterai$isAutoApplyNext();
+    boolean fasterentity$isAutoApplyNext();
 
-    void fasterai$setAutoApplyNext(boolean value);
+    void fasterentity$setAutoApplyNext(boolean value);
 
     /** MoveToTargetSink 等 Brain 行为专用：允许本次 createPath 为 Brain 生物提交异步请求。 */
-    void fasterai$setBrainAsyncNext(boolean value);
+    void fasterentity$setBrainAsyncNext(boolean value);
 
     /** 取消并清空当前挂起请求（用于 stop / 显式设置路径）。 */
-    void fasterai$cancelPending();
+    void fasterentity$cancelPending();
 }

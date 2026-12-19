@@ -47,22 +47,22 @@ public abstract class MoveToTargetSinkMixin {
     @Shadow private float speedModifier;
 
     /** 当前实例是否有 MoveToTargetSink 专属的异步寻路请求在途。 */
-    @Unique private boolean fasterai$waiting;
+    @Unique private boolean fasterentity$waiting;
 
     @Unique
-    private static boolean fasterai$reachedTarget(Mob mob, WalkTarget walkTarget) {
+    private static boolean fasterentity$reachedTarget(Mob mob, WalkTarget walkTarget) {
         return walkTarget.getTarget().currentBlockPosition().distManhattan(mob.blockPosition()) <= walkTarget.getCloseEnoughDist();
     }
 
     @Inject(method = "checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;)Z",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$checkExtraStartConditions(ServerLevel level, Mob mob, CallbackInfoReturnable<Boolean> cir) {
+    private void fasterentity$checkExtraStartConditions(ServerLevel level, Mob mob, CallbackInfoReturnable<Boolean> cir) {
         PathNavigation navigation = mob.getNavigation();
         PathNavigationDuck navDuck = (PathNavigationDuck) (Object) navigation;
         if (!FeatureFlags.asyncBrainMoveTo || !FeatureFlags.asyncPathfinding) {
-            this.fasterai$waiting = false;
-            if (navDuck.fasterai$getPending() != null) {
-                navDuck.fasterai$cancelPending();
+            this.fasterentity$waiting = false;
+            if (navDuck.fasterentity$getPending() != null) {
+                navDuck.fasterentity$cancelPending();
             }
             return; // 原版逻辑
         }
@@ -73,21 +73,21 @@ public abstract class MoveToTargetSinkMixin {
         }
         Brain<?> brain = mob.getBrain();
         WalkTarget walkTarget = brain.getMemory(MemoryModuleType.WALK_TARGET).get();
-        boolean reached = fasterai$reachedTarget(mob, walkTarget);
-        if (!reached && this.fasterai$tryComputePathAsync(mob, walkTarget, level.getGameTime())) {
+        boolean reached = fasterentity$reachedTarget(mob, walkTarget);
+        if (!reached && this.fasterentity$tryComputePathAsync(mob, walkTarget, level.getGameTime())) {
             this.lastTargetPos = walkTarget.getTarget().currentBlockPosition();
             cir.setReturnValue(true);
             return;
         }
-        if (!reached && this.fasterai$waiting) {
+        if (!reached && this.fasterentity$waiting) {
             // 异步寻路在途：保留 WALK_TARGET，下 tick 再检查（不启动、不擦除）
             cir.setReturnValue(false);
             return;
         }
-        if (this.fasterai$waiting) {
-            this.fasterai$waiting = false;
-            if (navDuck.fasterai$getPending() != null) {
-                navDuck.fasterai$cancelPending();
+        if (this.fasterentity$waiting) {
+            this.fasterentity$waiting = false;
+            if (navDuck.fasterentity$getPending() != null) {
+                navDuck.fasterentity$cancelPending();
             }
         }
         brain.eraseMemory(MemoryModuleType.WALK_TARGET);
@@ -99,31 +99,31 @@ public abstract class MoveToTargetSinkMixin {
 
     @Inject(method = "tryComputePath(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/entity/ai/memory/WalkTarget;J)Z",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$onTryComputePath(Mob mob, WalkTarget walkTarget, long gameTime,
+    private void fasterentity$onTryComputePath(Mob mob, WalkTarget walkTarget, long gameTime,
                                            CallbackInfoReturnable<Boolean> cir) {
         if (!FeatureFlags.asyncBrainMoveTo || !FeatureFlags.asyncPathfinding) {
             return;
         }
-        cir.setReturnValue(this.fasterai$tryComputePathAsync(mob, walkTarget, gameTime));
+        cir.setReturnValue(this.fasterentity$tryComputePathAsync(mob, walkTarget, gameTime));
     }
 
     @Unique
-    private boolean fasterai$tryComputePathAsync(Mob mob, WalkTarget walkTarget, long gameTime) {
+    private boolean fasterentity$tryComputePathAsync(Mob mob, WalkTarget walkTarget, long gameTime) {
         BlockPos targetPos = walkTarget.getTarget().currentBlockPosition();
         PathNavigation navigation = mob.getNavigation();
         PathNavigationDuck navDuck = (PathNavigationDuck) (Object) navigation;
 
-        navDuck.fasterai$setBrainAsyncNext(true);
+        navDuck.fasterentity$setBrainAsyncNext(true);
         Path computed = navigation.createPath(targetPos, 0);
         this.path = computed;
         this.speedModifier = walkTarget.getSpeedModifier();
         Brain<?> brain = mob.getBrain();
-        if (computed == null && navDuck.fasterai$getPending() != null) {
-            this.fasterai$waiting = true;
+        if (computed == null && navDuck.fasterentity$getPending() != null) {
+            this.fasterentity$waiting = true;
             return false;
         }
-        this.fasterai$waiting = false;
-        if (fasterai$reachedTarget(mob, walkTarget)) {
+        this.fasterentity$waiting = false;
+        if (fasterentity$reachedTarget(mob, walkTarget)) {
             brain.eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         } else {
             boolean canReach = this.path != null && this.path.canReach();
@@ -138,11 +138,11 @@ public abstract class MoveToTargetSinkMixin {
             Vec3 randomPos = DefaultRandomPos.getPosTowards((PathfinderMob) mob, 10, 7,
                 Vec3.atBottomCenterOf(targetPos), (double) ((float) Math.PI / 2F));
             if (randomPos != null) {
-                navDuck.fasterai$setBrainAsyncNext(true);
+                navDuck.fasterentity$setBrainAsyncNext(true);
                 computed = navigation.createPath(randomPos.x, randomPos.y, randomPos.z, 0);
                 this.path = computed;
-                if (computed == null && navDuck.fasterai$getPending() != null) {
-                    this.fasterai$waiting = true;
+                if (computed == null && navDuck.fasterentity$getPending() != null) {
+                    this.fasterentity$waiting = true;
                     return false;
                 }
                 return computed != null;
@@ -152,7 +152,7 @@ public abstract class MoveToTargetSinkMixin {
     }
 
     @Inject(method = "stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V", at = @At("TAIL"))
-    private void fasterai$afterStop(ServerLevel level, Mob mob, long gameTime, CallbackInfo ci) {
-        this.fasterai$waiting = false;
+    private void fasterentity$afterStop(ServerLevel level, Mob mob, long gameTime, CallbackInfo ci) {
+        this.fasterentity$waiting = false;
     }
 }

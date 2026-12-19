@@ -10,7 +10,7 @@ sys.path.insert(0, str(BASE / "_test"))
 import prod_matrix as pm  # noqa: E402
 from stress_48x48 import parse_perf, parse_status, cleanup_entities, entity_count  # noqa: E402
 
-JAR = BASE / "build" / "libs" / "fasterai-1.1.0.jar"
+JAR = BASE / "build" / "libs" / "fasterentity-1.1.0.jar"
 SPARK = Path(r"D:/programs/mc/.minecraft/versions/The Immortal Path Of Yvanchu 1.20.1-1.0pre/mods/spark-1.10.53-forge.jar")
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else BASE / "_test" / "round8_arena_ON.sparkprofile"
 
@@ -20,7 +20,7 @@ def log(msg=""):
 
 
 def main():
-    pm.MODS["fasterai"] = JAR
+    pm.MODS["fasterentity"] = JAR
     pm.set_mods(False, None)
     shutil.copy2(SPARK, pm.PROD / "mods" / SPARK.name)
     spark_cfg = pm.PROD / "config" / "spark"
@@ -40,31 +40,31 @@ def main():
     try:
         pm.setup_world(rc)
         rc.cmd("function stress:build_arena")
-        rc.cmd("fasterai resetflags")
-        rc.cmd("fasterai toggle los 1")
-        rc.cmd("fasterai stats reset")
+        rc.cmd("fasterentity resetflags")
+        rc.cmd("fasterentity toggle los 1")
+        rc.cmd("fasterentity stats reset")
         cleanup_entities(rc)
         rc.cmd("time set 18000")
         log("spawn: " + rc.cmd("function stress:spawn_all").strip()[:80])
         time.sleep(0.6)
         log("counts: %s %s" % (entity_count(rc, "@e[type=zombie]"), entity_count(rc, "@e[type=villager]")))
-        first = parse_perf(rc.cmd("fasterai perf"))
+        first = parse_perf(rc.cmd("fasterentity perf"))
         start_tick = first["tick"] if first else 0
         t0 = time.monotonic()
         while True:
             time.sleep(1.0)
-            p = parse_perf(rc.cmd("fasterai perf"))
+            p = parse_perf(rc.cmd("fasterentity perf"))
             if p and p["tick"] - start_tick >= 200:
                 break
             if time.monotonic() - t0 > 120:
                 log("WARN warmup timeout"); break
         log(f"warmup done +{p['tick'] - start_tick} ticks avg={p['avg']:.2f} p95={p['p95']:.2f}")
-        rc.cmd("fasterai stats reset")
+        rc.cmd("fasterentity stats reset")
         t_start = time.time()
         log("spark start: " + rc.cmd("spark profiler start --interval 5 --thread *").strip().replace("\n", " | ")[:200])
         for i in range(4):
             time.sleep(5)
-            p = parse_perf(rc.cmd("fasterai perf"))
+            p = parse_perf(rc.cmd("fasterentity perf"))
             log(f"  t+{5*(i+1)}s perf={p}")
         log("spark stop: " + rc.cmd("spark profiler stop --save-to-file").strip().replace("\n", " | ")[:300])
         time.sleep(2)
@@ -80,7 +80,7 @@ def main():
             log("saved profile: " + str(OUT))
         else:
             log("no profile found")
-        st = parse_status(rc.cmd("fasterai status"))
+        st = parse_status(rc.cmd("fasterentity status"))
         log(f"status submitted={st.get('submitted')} path={st.get('path')} workerErrors={st.get('workerErrors')} "
             f"flags=[{st.get('flags')}]")
     finally:

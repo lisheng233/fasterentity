@@ -2,7 +2,7 @@
 
 ## 统计定位
 
-临时统计（`-Dfasterai.chunkStats=true`，1000 僵尸 + 50 抗性 V 村民，48×48 围场；统计代码测完后已移除）：
+临时统计（`-Dfasterentity.chunkStats=true`，1000 僵尸 + 50 抗性 V 村民，48×48 围场；统计代码测完后已移除）：
 
 - 十几秒内累计约 **2100 万次** `Level/ServerChunkCache.getChunk` FULL 查询（约每 tick 5~8 万次）。
 - 既有 ServerChunkCache 同 tick map 缓存命中率 **99.97%**（`hits=21,093,140 / calls=21,100,000`）。
@@ -19,7 +19,7 @@
   - 命中直接返回，跳过 `getChunkSource().getChunk(...)` 虚拟调用、`ServerChunkCacheMixin` 回调与哈希表查找；tick 不同自动失效（无需清表）。
   - 未命中继续走原版后续逻辑（`ServerChunkCacheMixin` 的 map 缓存兜底），在 RETURN 时写入槽位；客户端/非主线程/非 FULL 直接放行。
 - `ServerChunkCacheMixin` 保持不变，覆盖直接调用 `chunkSource.getChunk` 的路径。
-- 更新 `fasterai.mixins.json`、`mods.toml` 描述、中英文 README（2.4 节、配置表、5.19 节、目录结构）。
+- 更新 `fasterentity.mixins.json`、`mods.toml` 描述、中英文 README（2.4 节、配置表、5.19 节、目录结构）。
 
 ## 实测
 
@@ -35,8 +35,8 @@
 | 异步错误 | `workerErrors=0` | `workerErrors=0` | `workerErrors=0` |
 | 实体存活 | 1000 / 50 | 1000 / 50 | 1000 / 50 |
 
-- 优化后当前主要自热点（run1）：`BlockCollisions.computeNext` 665 ms（3.33% wall）、`EntitySection.fasterai$tryQueryIndexed` 435 ms（2.18% wall）、`BlockGetter.lambda$clip$2` 210 ms（1.05%）、`Entity.skipFluidScanWhenDry` 185 ms（0.93%）、`LivingEntity.onClimbable` 160 ms（0.80%）。
-- 第二次 profile：`BlockCollisions.computeNext` 740 ms（3.70% wall）、`EntitySection.fasterai$tryQueryIndexed` 430 ms（2.15% wall）、`Level.getChunk` 未进入热点榜。
+- 优化后当前主要自热点（run1）：`BlockCollisions.computeNext` 665 ms（3.33% wall）、`EntitySection.fasterentity$tryQueryIndexed` 435 ms（2.18% wall）、`BlockGetter.lambda$clip$2` 210 ms（1.05%）、`Entity.skipFluidScanWhenDry` 185 ms（0.93%）、`LivingEntity.onClimbable` 160 ms（0.80%）。
+- 第二次 profile：`BlockCollisions.computeNext` 740 ms（3.70% wall）、`EntitySection.fasterentity$tryQueryIndexed` 430 ms（2.15% wall）、`Level.getChunk` 未进入热点榜。
 
 ## 产物
 

@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.async;
 
-import com.lisheng.fasterentity.FasterAi;
+import com.lisheng.fasterentity.FasterEntity;
 import com.lisheng.fasterentity.bridge.BrainDuck;
 import com.lisheng.fasterentity.bridge.PathNavigationDuck;
 import com.lisheng.fasterentity.config.FeatureFlags;
@@ -63,11 +63,11 @@ public final class AsyncPathManager {
             return NOT_HANDLED;
         }
         PathNavigationDuck duck = (PathNavigationDuck) (Object) navigation;
-        Level level = duck.fasterai$getLevel();
+        Level level = duck.fasterentity$getLevel();
         if (level.isClientSide()) {
             return NOT_HANDLED;
         }
-        Mob mob = duck.fasterai$getMob();
+        Mob mob = duck.fasterentity$getMob();
 
         // ---- 原版提前返回（逐条镜像）----
         if (targets.isEmpty()) {
@@ -76,11 +76,11 @@ public final class AsyncPathManager {
         if (mob.getY() < (double) level.getMinBuildHeight()) {
             return null;
         }
-        if (!duck.fasterai$canUpdatePath()) {
+        if (!duck.fasterentity$canUpdatePath()) {
             return null;
         }
-        Path currentPath = duck.fasterai$getPath();
-        if (currentPath != null && !currentPath.isDone() && targets.contains(duck.fasterai$getTargetPos())) {
+        Path currentPath = duck.fasterentity$getPath();
+        if (currentPath != null && !currentPath.isDone() && targets.contains(duck.fasterentity$getTargetPos())) {
             return currentPath;
         }
 
@@ -88,10 +88,10 @@ public final class AsyncPathManager {
         Set<BlockPos> targetsCopy = Collections.unmodifiableSet(new LinkedHashSet<>(targets));
 
         // ---- 处理挂起请求 ----
-        AsyncPathRequest pending = duck.fasterai$getPending();
+        AsyncPathRequest pending = duck.fasterentity$getPending();
         if (pending != null) {
             if (pending.cancelled) {
-                duck.fasterai$setPending(null);
+                duck.fasterentity$setPending(null);
             } else if (brainAsync) {
                 // Brain MoveToTargetSink：静态目标、非自动应用；只接受完全相同目标的已完成结果，
                 // 目标或形状变化立即替换请求，避免把旧目标的路径用到新目标上
@@ -99,18 +99,18 @@ public final class AsyncPathManager {
                     || !pending.targetsExactly(targetsCopy)) {
                     pending.cancel();
                     PathStats.superseded.incrementAndGet();
-                    duck.fasterai$setPending(null);
+                    duck.fasterentity$setPending(null);
                 } else if (!pending.done) {
                     return null;
                 } else {
                     if (pending.completedTick < 0L) {
                         pending.completedTick = nowGameTime;
                     }
-                    duck.fasterai$setPending(null);
+                    duck.fasterentity$setPending(null);
                     Path result = pending.result;
                     finishVerify(pending);
                     if (result != null) {
-                        duck.fasterai$setTargetAndReach(result.getTarget(), reachRange);
+                        duck.fasterentity$setTargetAndReach(result.getTarget(), reachRange);
                     }
                     PathStats.consumedExact.incrementAndGet();
                     return result;
@@ -123,7 +123,7 @@ public final class AsyncPathManager {
                             // 新的自动应用请求目标不同：替换旧请求
                             pending.cancel();
                             PathStats.superseded.incrementAndGet();
-                            duck.fasterai$setPending(null);
+                            duck.fasterentity$setPending(null);
                         } else {
                             // 等它完成；完成时由 tick/isDone 自动应用，或本次调用取走
                             return null;
@@ -133,7 +133,7 @@ public final class AsyncPathManager {
                             // 探测请求尚未完成，但调用方现在通过 moveTo 明确要结果：替换成自动应用请求
                             pending.cancel();
                             PathStats.superseded.incrementAndGet();
-                            duck.fasterai$setPending(null);
+                            duck.fasterentity$setPending(null);
                         } else {
                             // 探测请求未完成：不因目标位置刷新而取消，等下一次调用取结果
                             return null;
@@ -145,18 +145,18 @@ public final class AsyncPathManager {
                     }
                     boolean acceptable = exact || fresh(pending, FeatureFlags.asyncMaxStaleTicks, nowGameTime);
                     if (acceptable) {
-                        duck.fasterai$setPending(null);
+                        duck.fasterentity$setPending(null);
                         Path result = pending.result;
                         finishVerify(pending);
                         if (result != null) {
                             if (pending.autoApply) {
                                 // 之前 moveTo 的自动应用请求在 tick 之前被本次调用取走：路径也要落到导航上
-                                duck.fasterai$applyResolvedPath(result, reachRange);
+                                duck.fasterentity$applyResolvedPath(result, reachRange);
                             } else {
-                                duck.fasterai$setTargetAndReach(result.getTarget(), reachRange);
+                                duck.fasterentity$setTargetAndReach(result.getTarget(), reachRange);
                             }
                         } else if (pending.autoApply) {
-                            duck.fasterai$clearPath();
+                            duck.fasterentity$clearPath();
                         }
                         if (exact) {
                             PathStats.consumedExact.incrementAndGet();
@@ -167,13 +167,13 @@ public final class AsyncPathManager {
                     }
                     // 过旧且目标已变：丢弃
                     pending.cancel();
-                    duck.fasterai$setPending(null);
+                    duck.fasterentity$setPending(null);
                 }
             } else {
                 // 形状不同（reachRange/above/followRange/multiplier 变了）：替换
                 pending.cancel();
                 PathStats.superseded.incrementAndGet();
-                duck.fasterai$setPending(null);
+                duck.fasterentity$setPending(null);
             }
         }
 
@@ -184,8 +184,8 @@ public final class AsyncPathManager {
             return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
 
-        PathFinder pathFinder = duck.fasterai$getPathFinder();
-        net.minecraft.world.level.pathfinder.NodeEvaluator rawEvaluator = duck.fasterai$getNodeEvaluator();
+        PathFinder pathFinder = duck.fasterentity$getPathFinder();
+        net.minecraft.world.level.pathfinder.NodeEvaluator rawEvaluator = duck.fasterentity$getNodeEvaluator();
         WalkNodeEvaluator nodeEvaluator;
         if (pathFinder.getClass() != PathFinder.class
             || rawEvaluator == null
@@ -197,7 +197,7 @@ public final class AsyncPathManager {
         nodeEvaluator = (WalkNodeEvaluator) rawEvaluator;
 
         Brain<?> brain = mob.getBrain();
-        if (brain != null && ((BrainDuck) (Object) brain).fasterai$hasAiBehaviorTable() && !brainAsync) {
+        if (brain != null && ((BrainDuck) (Object) brain).fasterentity$hasAiBehaviorTable() && !brainAsync) {
             // 大脑生物默认走原版同步：其它 Brain 行为在 createPath 返回 null 时可能直接清目标；
             // 仅 MoveToTargetSink（brainAsync=true）已通过等待机制适配异步。
             PathStats.fallbackBrainMob.incrementAndGet();
@@ -279,14 +279,14 @@ public final class AsyncPathManager {
         long submitGameTime = level.getGameTime();
         AsyncPathRequest request = new AsyncPathRequest(duck, targetPositions, targetsCopy,
             reachRange, above, followRange, maxVisitedMultiplier, autoApply, submitGameTime, verifyThis, expected);
-        int maxVisitedNodes = ((PathFinderAccessor) pathFinder).fasterai$maxVisitedNodes();
+        int maxVisitedNodes = ((PathFinderAccessor) pathFinder).fasterentity$maxVisitedNodes();
         boolean submitted = AsyncPathExecutor.submit(request, snapshot, profile, start, maxVisitedNodes);
         if (!submitted) {
             PathStats.fallbackQueue.incrementAndGet();
             return runVanilla(duck, region, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
         }
         PathStats.submitted.incrementAndGet();
-        duck.fasterai$setPending(request);
+        duck.fasterentity$setPending(request);
         return null;
     }
 
@@ -296,38 +296,38 @@ public final class AsyncPathManager {
 
     public static void onNavigationTickOrQuery(PathNavigation navigation) {
         PathNavigationDuck duck = (PathNavigationDuck) (Object) navigation;
-        AsyncPathRequest pending = duck.fasterai$getPending();
+        AsyncPathRequest pending = duck.fasterentity$getPending();
         if (pending == null) {
             return;
         }
         if (!FeatureFlags.asyncPathfinding) {
             // 运行期切换关闭：取消尚未自动应用的挂起请求
             pending.cancel();
-            duck.fasterai$setPending(null);
+            duck.fasterentity$setPending(null);
             return;
         }
         if (pending.cancelled) {
-            duck.fasterai$setPending(null);
+            duck.fasterentity$setPending(null);
             return;
         }
         if (!pending.done) {
             return;
         }
         if (pending.completedTick < 0L) {
-            pending.completedTick = duck.fasterai$getLevel().getGameTime();
+            pending.completedTick = duck.fasterentity$getLevel().getGameTime();
         }
         if (!pending.autoApply) {
             // 探测请求的结果留给调用方下次 createPath 取走
             return;
         }
 
-        duck.fasterai$setPending(null);
+        duck.fasterentity$setPending(null);
         Path result = pending.result;
         finishVerify(pending);
         if (result != null) {
-            duck.fasterai$applyResolvedPath(result, pending.reachRange);
+            duck.fasterentity$applyResolvedPath(result, pending.reachRange);
         } else {
-            duck.fasterai$clearPath();
+            duck.fasterentity$clearPath();
         }
         PathStats.autoApplied.incrementAndGet();
     }
@@ -335,10 +335,10 @@ public final class AsyncPathManager {
     /** stop() / moveTo(非空 Path) 时取消挂起请求。 */
     public static void cancelPending(PathNavigation navigation) {
         PathNavigationDuck duck = (PathNavigationDuck) (Object) navigation;
-        AsyncPathRequest pending = duck.fasterai$getPending();
+        AsyncPathRequest pending = duck.fasterentity$getPending();
         if (pending != null) {
             pending.cancel();
-            duck.fasterai$setPending(null);
+            duck.fasterentity$setPending(null);
             if (!pending.done) {
                 PathStats.cancelledByStop.incrementAndGet();
             }
@@ -352,8 +352,8 @@ public final class AsyncPathManager {
     @Nullable
     private static Path fallbackSync(PathNavigationDuck duck, Set<BlockPos> targets,
                                      int radius, boolean above, int reachRange, float followRange, float maxVisitedMultiplier) {
-        Level level = duck.fasterai$getLevel();
-        Mob mob = duck.fasterai$getMob();
+        Level level = duck.fasterentity$getLevel();
+        Mob mob = duck.fasterentity$getMob();
         int searchRadius = (int) (followRange + (float) radius);
         BlockPos center = above ? mob.blockPosition().above() : mob.blockPosition();
         PathNavigationRegion region = new PathNavigationRegion(level,
@@ -365,10 +365,10 @@ public final class AsyncPathManager {
     @Nullable
     private static Path runVanilla(PathNavigationDuck duck, PathNavigationRegion region, Set<BlockPos> targets,
                                    float followRange, int reachRange, float maxVisitedMultiplier) {
-        Path path = duck.fasterai$getPathFinder().findPath(region, duck.fasterai$getMob(), targets,
+        Path path = duck.fasterentity$getPathFinder().findPath(region, duck.fasterentity$getMob(), targets,
             followRange, reachRange, maxVisitedMultiplier);
         if (path != null && path.getTarget() != null) {
-            duck.fasterai$setTargetAndReach(path.getTarget(), reachRange);
+            duck.fasterentity$setTargetAndReach(path.getTarget(), reachRange);
         }
         return path;
     }
@@ -408,7 +408,7 @@ public final class AsyncPathManager {
         if (mismatch != null) {
             PathStats.verifyMismatches.incrementAndGet();
             if (PathStats.verifyLogBudget.getAndUpdate(v -> v > 0 ? v - 1 : 0) > 0) {
-                FasterAi.LOGGER.warn("[fasterai] 异步寻路与原版不一致: {} | targets={} | 原版={} | 异步={}",
+                FasterEntity.LOGGER.warn("[fasterentity] 异步寻路与原版不一致: {} | targets={} | 原版={} | 异步={}",
                     mismatch, pending.targetSet, describe(pending.expected), describe(pending.result));
             }
         }
@@ -458,7 +458,7 @@ public final class AsyncPathManager {
     private static void logError(String what, Throwable t) {
         long n = ERROR_LOGS.incrementAndGet();
         if (n <= 3 || n % 100 == 0) {
-            FasterAi.LOGGER.error("[fasterai] {} 失败，已回退原版同步寻路（累计 {} 次）", what, n, t);
+            FasterEntity.LOGGER.error("[fasterentity] {} 失败，已回退原版同步寻路（累计 {} 次）", what, n, t);
         }
     }
 }

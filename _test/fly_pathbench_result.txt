@@ -1,23 +1,23 @@
 # FlyNodeEvaluator snapshot evaluator validation (dev server, Forge 1.20.1-47.3.0)
 # 2026-12-19
 
-[1] Parrot, open superflat arena (y=-60), /fasterai pathbench 40
+[1] Parrot, open superflat arena (y=-60), /fasterentity pathbench 40
 mob: parrot @ 0,-60,0 | targets=10 | iterations=40 | maxVisitedNodes=256
 Vanilla PathFinder+FlyNodeEvaluator : 413.19 us/call
-FasterAI FastPathFinder+Snapshot   : 326.65 us/call
+FasterEntity FastPathFinder+Snapshot   : 326.65 us/call
 pure compute speedup: 1.26x | snapshot capture (main thread): 557.1 us/call (9 sections)
 output equality: all node-identical (40/40)
 valid paths: 40/40, avg nodes 9.0
 
-[2] Parrot, 39-command obstacle field (water/lava/fire/soul fire/fence/cobble wall/doors/rail/trapdoor/cactus/berry/powder snow/dripstone/wither rose/honey/leaves/fence gate/slab/stairs/lily pad), /fasterai pathbench 60
+[2] Parrot, 39-command obstacle field (water/lava/fire/soul fire/fence/cobble wall/doors/rail/trapdoor/cactus/berry/powder snow/dripstone/wither rose/honey/leaves/fence gate/slab/stairs/lily pad), /fasterentity pathbench 60
 mob: parrot @ 0,-60,0 | targets=10 | iterations=60 | maxVisitedNodes=256
 Vanilla PathFinder+FlyNodeEvaluator : 607.84 us/call
-FasterAI FastPathFinder+Snapshot   : 438.45 us/call
+FasterEntity FastPathFinder+Snapshot   : 438.45 us/call
 pure compute speedup: 1.39x | snapshot capture (main thread): 518.6 us/call (9 sections)
 output equality: all node-identical (60/60)
 valid paths: 60/60, avg nodes 10.0
 
-[3] Full modpack huizai sect fight, /fasterai verify 500 (36 s)
+[3] Full modpack huizai sect fight, /fasterentity verify 500 (36 s)
 submitted=2078 path=2077 null=0 workerErrors=0 nonVanilla=0
 checked=467 mismatches=0 (remaining 33 verify requests superseded before consumption)
 live toggle: ON 4.71/4.41/3.77 ms (mean 4.30, p95 7.34), submitted 507/1098/626

@@ -18,20 +18,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Sensing.class)
 public abstract class SensingMixin {
 
-    @Unique private int fasterai$age;
+    @Unique private int fasterentity$age;
 
     @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true)
-    private void fasterai$tick(CallbackInfo ci) {
+    private void fasterentity$tick(CallbackInfo ci) {
         int ttl = FeatureFlags.effectiveLosCacheTicks();
         if (ttl <= 1) {
-            this.fasterai$age = 0;
+            this.fasterentity$age = 0;
             return;
         }
-        if (this.fasterai$age + 1 < ttl) {
-            this.fasterai$age++;
+        if (this.fasterentity$age + 1 < ttl) {
+            this.fasterentity$age++;
             ci.cancel();
         } else {
-            this.fasterai$age = 0;
+            this.fasterentity$age = 0;
         }
     }
 }

@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.lisheng.fasterentity.mixin",
   "compatibilityLevel": "JAVA_17",
-  "refmap": "fasterai.refmap.json",
+  "refmap": "fasterentity.refmap.json",
   "mixins": [
     "BehaviorMixin",
     "BlockCollisionsMixin",

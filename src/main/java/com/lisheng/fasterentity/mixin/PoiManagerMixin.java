@@ -42,28 +42,28 @@ import java.util.stream.Stream;
 public abstract class PoiManagerMixin {
 
     /** sectionKey 的低位布局：y 为 12 位；用 -1 表示未缓存。 */
-    @Unique private Long2LongOpenHashMap fasterai$chunkSectionMasks;
+    @Unique private Long2LongOpenHashMap fasterentity$chunkSectionMasks;
 
     @Inject(method = "getInChunk(Ljava/util/function/Predicate;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/entity/ai/village/poi/PoiManager$Occupancy;)Ljava/util/stream/Stream;",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$getInChunkFast(Predicate<Holder<PoiType>> typePredicate, ChunkPos chunkPos,
+    private void fasterentity$getInChunkFast(Predicate<Holder<PoiType>> typePredicate, ChunkPos chunkPos,
                                          PoiManager.Occupancy occupancy,
                                          CallbackInfoReturnable<Stream<PoiRecord>> cir) {
         if (!FeatureFlags.brainOptimization) {
             return;
         }
         SectionStorageAccessor self = (SectionStorageAccessor) (Object) this;
-        LevelHeightAccessor height = self.fasterai$heightAccessor();
+        LevelHeightAccessor height = self.fasterentity$heightAccessor();
         int minSection = height.getMinSection();
         int sectionCount = height.getMaxSection() - minSection;
         if (sectionCount <= 0 || sectionCount > 64) {
             return; // 极端高度维度：回退原版
         }
-        Long2LongOpenHashMap masks = this.fasterai$chunkSectionMasks;
+        Long2LongOpenHashMap masks = this.fasterentity$chunkSectionMasks;
         if (masks == null) {
             masks = new Long2LongOpenHashMap();
             masks.defaultReturnValue(-1L);
-            this.fasterai$chunkSectionMasks = masks;
+            this.fasterentity$chunkSectionMasks = masks;
         }
         long chunkKey = chunkPos.toLong();
         long mask = masks.get(chunkKey);
@@ -73,7 +73,7 @@ public abstract class PoiManagerMixin {
             mask = 0L;
             // getOrLoad 会按需读取整列 POI 数据（与原版一致），之后该列各段均存在于 storage 中
             for (int y = minSection; y < minSection + sectionCount; y++) {
-                Optional<Object> opt = self.fasterai$getOrLoad(SectionPos.asLong(cx, y, cz));
+                Optional<Object> opt = self.fasterentity$getOrLoad(SectionPos.asLong(cx, y, cz));
                 if (opt != null && opt.isPresent()) {
                     mask |= 1L << (y - minSection);
                 }
@@ -84,7 +84,7 @@ public abstract class PoiManagerMixin {
             cir.setReturnValue(Stream.empty());
             return;
         }
-        Long2ObjectMap<Optional<Object>> raw = self.fasterai$rawStorage();
+        Long2ObjectMap<Optional<Object>> raw = self.fasterentity$rawStorage();
         int cx = chunkPos.x;
         int cz = chunkPos.z;
         PoiSection[] sections = new PoiSection[Long.bitCount(mask)];
@@ -107,8 +107,8 @@ public abstract class PoiManagerMixin {
 
     /** POI 增删 / 票变更都会经过 setDirty(sectionKey)：清除该区块掩码缓存以便下次重建。 */
     @Inject(method = "setDirty(J)V", at = @At("TAIL"))
-    private void fasterai$invalidateChunkMask(long sectionKey, CallbackInfo ci) {
-        Long2LongOpenHashMap masks = this.fasterai$chunkSectionMasks;
+    private void fasterentity$invalidateChunkMask(long sectionKey, CallbackInfo ci) {
+        Long2LongOpenHashMap masks = this.fasterentity$chunkSectionMasks;
         if (masks != null) {
             masks.remove(ChunkPos.asLong(SectionPos.x(sectionKey), SectionPos.z(sectionKey)));
         }

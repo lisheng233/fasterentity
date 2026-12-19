@@ -12,5 +12,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface PathFinderAccessor {
 
     @Accessor("maxVisitedNodes")
-    int fasterai$maxVisitedNodes();
+    int fasterentity$maxVisitedNodes();
 }

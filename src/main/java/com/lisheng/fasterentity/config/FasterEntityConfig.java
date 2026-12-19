@@ -3,12 +3,12 @@ package com.lisheng.fasterentity.config;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
- * FasterAI 配置（config/fasterai-common.toml）。
+ * FasterEntity 配置（config/fasterentity-common.toml）。
  *
  * <p>所有 getter 在配置尚未加载时返回默认值，保证模组构造期/数据生成阶段行为确定。
  * 运行期可热重载（{@link com.lisheng.fasterentity.event.ModEvents} 会同步到 {@link FeatureFlags}）。
  */
-public final class FasterAiConfig {
+public final class FasterEntityConfig {
 
     public static final ForgeConfigSpec SPEC;
 
@@ -40,7 +40,7 @@ public final class FasterAiConfig {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
         b.comment(
-            "FasterAI —— 生物 AI 加速（多线程异步寻路 + 算法优化）。",
+            "FasterEntity —— 生物 AI 加速（多线程异步寻路 + 算法优化）。",
             "所有开关都可以单独关闭；关闭后对应路径完全走原版逻辑。"
         );
 
@@ -161,7 +161,7 @@ public final class FasterAiConfig {
         ASYNC_THREADS = b
             .comment(
                 "寻路工作线程数。0 = 自动：clamp(可用核心数 / 2, 1, 4)。范围 0..32。",
-                "修改后重载配置或执行 /fasterai reload 时生效。"
+                "修改后重载配置或执行 /fasterentity reload 时生效。"
             )
             .defineInRange("threads", 0, 0, 32);
         ASYNC_MAX_RADIUS = b
@@ -190,8 +190,8 @@ public final class FasterAiConfig {
         ASYNC_VERIFY = b
             .comment(
                 "校验模式：每次提交异步寻路时同时在主线程跑一遍原版 PathFinder，",
-                "工作线程完成后逐节点比对两条路径并统计不一致数（/fasterai status 查看）。",
-                "校验模式会明显增加主线程开销，只用于验证正确性；也可用 /fasterai verify <次数> 临时开启。"
+                "工作线程完成后逐节点比对两条路径并统计不一致数（/fasterentity status 查看）。",
+                "校验模式会明显增加主线程开销，只用于验证正确性；也可用 /fasterentity verify <次数> 临时开启。"
             )
             .define("verify", false);
         b.pop();
@@ -199,7 +199,7 @@ public final class FasterAiConfig {
         SPEC = b.build();
     }
 
-    private FasterAiConfig() {
+    private FasterEntityConfig() {
     }
 
     public static boolean logStartupStatus() {

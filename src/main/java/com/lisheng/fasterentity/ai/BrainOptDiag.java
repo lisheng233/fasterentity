@@ -1,14 +1,14 @@
 package com.lisheng.fasterentity.ai;
 
-import com.lisheng.fasterentity.FasterAi;
+import com.lisheng.fasterentity.FasterEntity;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-/** 诊断：-Dfasterai.brainVerify=true 时每 tick 对比运行中行为位图与全表扫描结果。 */
+/** 诊断：-Dfasterentity.brainVerify=true 时每 tick 对比运行中行为位图与全表扫描结果。 */
 public final class BrainOptDiag {
 
-    public static final boolean VERIFY = Boolean.getBoolean("fasterai.brainVerify");
-    public static final boolean CONDITION_VERIFY = Boolean.getBoolean("fasterai.behaviorVerify");
+    public static final boolean VERIFY = Boolean.getBoolean("fasterentity.brainVerify");
+    public static final boolean CONDITION_VERIFY = Boolean.getBoolean("fasterentity.behaviorVerify");
     private static final AtomicLong CHECKS = new AtomicLong();
     private static final AtomicLong MISMATCHES = new AtomicLong();
     private static final AtomicLong LOGS = new AtomicLong();
@@ -27,10 +27,10 @@ public final class BrainOptDiag {
         if (!ok) {
             long mismatches = CONDITION_MISMATCHES.incrementAndGet();
             if (CONDITION_LOGS.getAndIncrement() < 5L) {
-                FasterAi.LOGGER.error("[fasterai] 行为记忆条件缓存校验不一致: {} (checks={}, mismatches={})", detail, checks, mismatches);
+                FasterEntity.LOGGER.error("[fasterentity] 行为记忆条件缓存校验不一致: {} (checks={}, mismatches={})", detail, checks, mismatches);
             }
         } else if (checks % 200000L == 0L) {
-            FasterAi.LOGGER.info("[fasterai] 行为记忆条件缓存校验中: checks={}, mismatches={}", checks, CONDITION_MISMATCHES.get());
+            FasterEntity.LOGGER.info("[fasterentity] 行为记忆条件缓存校验中: checks={}, mismatches={}", checks, CONDITION_MISMATCHES.get());
         }
     }
 
@@ -42,10 +42,10 @@ public final class BrainOptDiag {
         if (!ok) {
             long mismatches = MISMATCHES.incrementAndGet();
             if (LOGS.getAndIncrement() < 5L) {
-                FasterAi.LOGGER.error("[fasterai] Brain 运行位图校验不一致: {} (checks={}, mismatches={})", detail, checks, mismatches);
+                FasterEntity.LOGGER.error("[fasterentity] Brain 运行位图校验不一致: {} (checks={}, mismatches={})", detail, checks, mismatches);
             }
         } else if (checks % 200000L == 0L) {
-            FasterAi.LOGGER.info("[fasterai] Brain 运行位图校验中: checks={}, mismatches={}", checks, MISMATCHES.get());
+            FasterEntity.LOGGER.info("[fasterentity] Brain 运行位图校验中: checks={}, mismatches={}", checks, MISMATCHES.get());
         }
     }
 }

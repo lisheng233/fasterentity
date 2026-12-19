@@ -38,16 +38,16 @@ def capture(label, fa_on, seconds=25):
     print(f"\n=== spark [{label}] ===", flush=True)
     try:
         hpt.apply_mode(rc, fa_on)
-        rc.cmd("fasterai stats reset")
+        rc.cmd("fasterentity stats reset")
         rc.cmd("time set 18000"); rc.cmd("weather clear")
         print("summon:", rc.cmd("function hy:summon_horde").strip()[:80], flush=True)
         time.sleep(0.8)
-        first = hpt.parse_perf(rc.cmd("fasterai perf"))
+        first = hpt.parse_perf(rc.cmd("fasterentity perf"))
         start_tick = first["tick"] if first else 0
         t0 = time.monotonic()
         while True:
             time.sleep(1.0)
-            perf = hpt.parse_perf(rc.cmd("fasterai perf"))
+            perf = hpt.parse_perf(rc.cmd("fasterentity perf"))
             if perf and perf["tick"] - start_tick >= 120:
                 break
             if time.monotonic() - t0 > 40:
@@ -58,7 +58,7 @@ def capture(label, fa_on, seconds=25):
         # sample perf during profile
         for i in range(max(1, seconds // 5)):
             time.sleep(5)
-            p = hpt.parse_perf(rc.cmd("fasterai perf"))
+            p = hpt.parse_perf(rc.cmd("fasterentity perf"))
             print(f"  t+{5*(i+1)}s perf: {p}", flush=True)
         print("spark stop:", rc.cmd("spark profiler stop --save-to-file").strip().replace("\n", " | ")[:300], flush=True)
         time.sleep(2)
@@ -75,7 +75,7 @@ def capture(label, fa_on, seconds=25):
             print("saved profile:", dst, "from", prof, flush=True)
         else:
             print("no profile file found!", flush=True)
-        st = hpt.parse_status(rc.cmd("fasterai status"))
+        st = hpt.parse_status(rc.cmd("fasterentity status"))
         print("status:", {k: st.get(k) for k in ("submitted", "workerErrors", "brainMob", "flags")}, flush=True)
     finally:
         rc.close()

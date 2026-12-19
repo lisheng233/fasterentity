@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.command;
 
-import com.lisheng.fasterentity.FasterAi;
+import com.lisheng.fasterentity.FasterEntity;
 import com.lisheng.fasterentity.async.AsyncPathExecutor;
 import com.lisheng.fasterentity.bench.AiBench;
 import com.lisheng.fasterentity.config.FeatureFlags;
@@ -21,18 +21,18 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /fasterai <status|stats|verify|pathbench|perf|toggle|resetflags>}，需要权限等级 2。
+ * {@code /fasterentity <status|stats|verify|pathbench|perf|toggle|resetflags>}，需要权限等级 2。
  */
-@Mod.EventBusSubscriber(modid = FasterAi.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class FasterAiCommand {
+@Mod.EventBusSubscriber(modid = FasterEntity.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class FasterEntityCommand {
 
-    private FasterAiCommand() {
+    private FasterEntityCommand() {
     }
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
-        dispatcher.register(Commands.literal("fasterai")
+        dispatcher.register(Commands.literal("fasterentity")
             .requires(source -> source.hasPermission(2))
             .executes(ctx -> status(ctx.getSource()))
             .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
@@ -94,7 +94,7 @@ public final class FasterAiCommand {
     }
 
     private static int status(CommandSourceStack source) {
-        send(source, "=== FasterAI 状态 ===");
+        send(source, "=== FasterEntity 状态 ===");
         send(source, String.format(Locale.ROOT,
             "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
             FeatureFlags.asyncPathfinding, FeatureFlags.goalSelectorOptimization,
@@ -113,7 +113,7 @@ public final class FasterAiCommand {
         sendStats(source);
         send(source, "校验模式: verifyAlways=" + FeatureFlags.asyncVerifyAlways
             + " 临时剩余=" + PathStats.verifyRemaining.get()
-            + "（/fasterai verify <次数> 可临时开启逐节点对比）");
+            + "（/fasterentity verify <次数> 可临时开启逐节点对比）");
         return 1;
     }
 
@@ -152,7 +152,7 @@ public final class FasterAiCommand {
 
     private static int resetStats(CommandSourceStack source) {
         PathStats.reset();
-        send(source, "FasterAI 统计与校验日志配额已清零。");
+        send(source, "FasterEntity 统计与校验日志配额已清零。");
         return 1;
     }
 
@@ -163,7 +163,7 @@ public final class FasterAiCommand {
             send(source, "已关闭临时校验；下一次异步寻路不再同步对比原版。");
         } else {
             send(source, "接下来 " + count + " 次异步寻路将在主线程额外计算原版路径并逐节点比对；"
-                + "完成后用 /fasterai status 查看 checked / mismatches。校验期间主线程开销会增大。");
+                + "完成后用 /fasterentity status 查看 checked / mismatches。校验期间主线程开销会增大。");
         }
         return 1;
     }
@@ -192,13 +192,13 @@ public final class FasterAiCommand {
         send(source, String.format(Locale.ROOT,
             "== 服务器 tick 性能（最近 100 tick）== tickCount=%d avg=%.2f ms p50=%.2f ms p95=%.2f ms max=%.2f ms ~TPS=%.2f",
             server.getTickCount(), avgMs, p50Ms, p95Ms, maxMs, tps));
-        send(source, "提示：/fasterai toggle <async|brainMoveTo|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
+        send(source, "提示：/fasterentity toggle <async|brainMoveTo|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
         return 1;
     }
 
     private static int toggleAsync(CommandSourceStack source, boolean enabled) {
         FeatureFlags.asyncPathfinding = enabled;
-        send(source, "asyncPathfinding = " + enabled + "（运行期生效，重启或 /fasterai resetflags 后恢复配置值）");
+        send(source, "asyncPathfinding = " + enabled + "（运行期生效，重启或 /fasterentity resetflags 后恢复配置值）");
         return 1;
     }
 
@@ -281,7 +281,7 @@ public final class FasterAiCommand {
     }
 
     private static int resetFlags(CommandSourceStack source) {
-        FasterAi.onConfigChanged("command-resetflags");
+        FasterEntity.onConfigChanged("command-resetflags");
         send(source, "运行期开关已恢复为当前配置文件的值。");
         return 1;
     }

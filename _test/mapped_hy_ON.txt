@@ -1,5 +1,5 @@
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
-WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor (file:/D:/programs/coding/yvanchu/1.20.1fasterai/_test/hy_server/mods/spark-1.10.53-forge.jar)
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor (file:/D:/programs/coding/yvanchu/1.20.1fasterentity/_test/hy_server/mods/spark-1.10.53-forge.jar)
 WARNING: Please consider reporting this to the maintainers of class me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor
 WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
 threads=40 timeWindows=2
@@ -10,7 +10,7 @@ threads=40 timeWindows=2
     599280 ms   13.46%  modloading-worker (x24)
     574310 ms   12.90%  Worker-Main (x23)
     399520 ms    8.98%  FastChunkGen worker (x16)
-    200875 ms    4.51%  FasterAI-Path (x16)
+    200875 ms    4.51%  FasterEntity-Path (x16)
     149820 ms    3.37%  FileSystemWatchService
     149775 ms    3.36%  spark-java-sampler-0 (x6)
      74910 ms    1.68%  spark-worker-pool-1-thread (x3)
@@ -62,7 +62,7 @@ threads=40 timeWindows=2
             <-   7.0% �� net.minecraft.nbt.CompoundTag.getCompound
   0.76%        190 ms  net.minecraft.server.MinecraftServer.runServer
             <- 13142.1% �� net.minecraft.server.MinecraftServer.lambda$spin$2
-  0.64%        160 ms  net.minecraft.world.level.BlockCollisions.handler$zih000$fasterai$computeNext
+  0.64%        160 ms  net.minecraft.world.level.BlockCollisions.handler$zih000$fasterentity$computeNext
             <- 134.4% �� net.minecraft.world.level.BlockCollisions.computeNext
   0.62%        155 ms  net.minecraftforge.eventbus.ASMEventHandler.invoke
             <- 974.2% �� net.minecraftforge.eventbus.EventBus$$Lambda$4052/0x0000022cd9bd70b0.invoke
@@ -78,16 +78,16 @@ threads=40 timeWindows=2
   0.46%        115 ms  net.minecraft.server.level.ServerChunkCache.lambda$tickChunks$5
             <- 100.0% �� net.minecraft.server.level.ServerChunkCache$$Lambda$22457/0x0000022cdb8c9728.accept
   0.46%        115 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
-            <-  47.8% �� net.minecraft.world.level.entity.EntitySectionStorage.handler$zim000$fasterai$forEachAccessibleFast
+            <-  47.8% �� net.minecraft.world.level.entity.EntitySectionStorage.handler$zim000$fasterentity$forEachAccessibleFast
             <-  21.7% �� net.minecraft.world.level.entity.PersistentEntitySectionManager.canPositionTick
-            <-  13.0% �� net.minecraft.server.level.ServerChunkCache.handler$zjg000$fasterai$beforeGetChunk
+            <-  13.0% �� net.minecraft.server.level.ServerChunkCache.handler$zjg000$fasterentity$beforeGetChunk
   0.44%        110 ms  net.minecraftforge.eventbus.EventBus$$Lambda$4052/0x0000022cd9bd70b0.invoke
             <- 1800.0% �� net.minecraftforge.eventbus.EventBus.post
   0.42%        105 ms  net.minecraft.world.entity.ai.goal.WrappedGoal.getFlags
-            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.handler$zin000$fasterai$tick
-  0.40%        100 ms  net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
-            <- 100.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterai$getEntitiesFast
-            <-  45.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterai$getEntitiesTypedFast
+            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.handler$zin000$fasterentity$tick
+  0.40%        100 ms  net.minecraft.world.level.entity.EntitySection.fasterentity$tryQueryIndexed
+            <- 100.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterentity$getEntitiesFast
+            <-  45.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterentity$getEntitiesTypedFast
   0.38%         95 ms  jdk.internal.misc.Unsafe.allocateInstance
             <- 100.0% �� java.lang.invoke.DirectMethodHandle.allocateInstance
   0.36%         90 ms  net.minecraft.world.level.chunk.LevelChunk.getFluidState

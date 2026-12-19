@@ -46,9 +46,9 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     @Shadow private float maxVisitedNodesMultiplier;
     @Shadow @Final private PathFinder pathFinder;
 
-    @Unique @Nullable private AsyncPathRequest fasterai$pending;
+    @Unique @Nullable private AsyncPathRequest fasterentity$pending;
     /** bit0 = autoApplyNext, bit1 = brainAsyncNext（合并成一个 int，isDone/tick 热路径一次清零）。 */
-    @Unique private int fasterai$navFlags;
+    @Unique private int fasterentity$navFlags;
 
     @Shadow
     protected abstract boolean canUpdatePath();
@@ -71,53 +71,53 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     // ------------------------------------------------------------------
 
     @Override
-    public boolean fasterai$canUpdatePath() {
+    public boolean fasterentity$canUpdatePath() {
         return this.canUpdatePath();
     }
 
     @Override
-    public void fasterai$resetStuckTimeout() {
+    public void fasterentity$resetStuckTimeout() {
         this.resetStuckTimeout();
     }
 
     @Override
-    public Level fasterai$getLevel() {
+    public Level fasterentity$getLevel() {
         return this.level;
     }
 
     @Override
-    public Mob fasterai$getMob() {
+    public Mob fasterentity$getMob() {
         return this.mob;
     }
 
     @Override
-    public Path fasterai$getPath() {
+    public Path fasterentity$getPath() {
         // 直接读字段，避免触发本 mixin 对 getPath() 的 HEAD 注入
         return this.path;
     }
 
     @Override
-    public PathFinder fasterai$getPathFinder() {
+    public PathFinder fasterentity$getPathFinder() {
         return this.pathFinder;
     }
 
     @Override
-    public NodeEvaluator fasterai$getNodeEvaluator() {
+    public NodeEvaluator fasterentity$getNodeEvaluator() {
         return this.nodeEvaluator;
     }
 
     @Override
-    public float fasterai$getMaxVisitedNodesMultiplier() {
+    public float fasterentity$getMaxVisitedNodesMultiplier() {
         return this.maxVisitedNodesMultiplier;
     }
 
     @Override
-    public BlockPos fasterai$getTargetPos() {
+    public BlockPos fasterentity$getTargetPos() {
         return this.targetPos;
     }
 
     @Override
-    public void fasterai$setTargetAndReach(BlockPos target, int reachRange) {
+    public void fasterentity$setTargetAndReach(BlockPos target, int reachRange) {
         if (target != null) {
             this.targetPos = target;
             this.reachRange = reachRange;
@@ -126,7 +126,7 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     }
 
     @Override
-    public void fasterai$applyResolvedPath(Path path, int reachRange) {
+    public void fasterentity$applyResolvedPath(Path path, int reachRange) {
         this.path = path;
         if (path != null && path.getTarget() != null) {
             this.targetPos = path.getTarget();
@@ -136,45 +136,45 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     }
 
     @Override
-    public void fasterai$clearPath() {
+    public void fasterentity$clearPath() {
         this.path = null;
     }
 
     @Override
-    public AsyncPathRequest fasterai$getPending() {
-        return this.fasterai$pending;
+    public AsyncPathRequest fasterentity$getPending() {
+        return this.fasterentity$pending;
     }
 
     @Override
-    public void fasterai$setPending(AsyncPathRequest request) {
-        this.fasterai$pending = request;
+    public void fasterentity$setPending(AsyncPathRequest request) {
+        this.fasterentity$pending = request;
     }
 
     @Override
-    public boolean fasterai$isAutoApplyNext() {
-        return (this.fasterai$navFlags & 1) != 0;
+    public boolean fasterentity$isAutoApplyNext() {
+        return (this.fasterentity$navFlags & 1) != 0;
     }
 
     @Override
-    public void fasterai$setAutoApplyNext(boolean value) {
+    public void fasterentity$setAutoApplyNext(boolean value) {
         if (value) {
-            this.fasterai$navFlags |= 1;
+            this.fasterentity$navFlags |= 1;
         } else {
-            this.fasterai$navFlags &= ~1;
+            this.fasterentity$navFlags &= ~1;
         }
     }
 
     @Override
-    public void fasterai$setBrainAsyncNext(boolean value) {
+    public void fasterentity$setBrainAsyncNext(boolean value) {
         if (value) {
-            this.fasterai$navFlags |= 2;
+            this.fasterentity$navFlags |= 2;
         } else {
-            this.fasterai$navFlags &= ~2;
+            this.fasterentity$navFlags &= ~2;
         }
     }
 
     @Override
-    public void fasterai$cancelPending() {
+    public void fasterentity$cancelPending() {
         AsyncPathManager.cancelPending((PathNavigation) (Object) this);
     }
 
@@ -184,10 +184,10 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
 
     @Inject(method = "createPath(Ljava/util/Set;IZIF)Lnet/minecraft/world/level/pathfinder/Path;",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$beforeCreatePath(Set<BlockPos> targets, int radius, boolean above, int reachRange,
+    private void fasterentity$beforeCreatePath(Set<BlockPos> targets, int radius, boolean above, int reachRange,
                                            float followRange, CallbackInfoReturnable<Path> cir) {
-        int flags = this.fasterai$navFlags;
-        this.fasterai$navFlags = 0;
+        int flags = this.fasterentity$navFlags;
+        this.fasterentity$navFlags = 0;
         boolean autoApply = (flags & 1) != 0;
         boolean brainAsync = (flags & 2) != 0;
         Path result = AsyncPathManager.tryCreatePath((PathNavigation) (Object) this, targets, radius, above,
@@ -202,18 +202,18 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     // ------------------------------------------------------------------
 
     @Inject(method = "moveTo(DDDD)Z", at = @At("HEAD"))
-    private void fasterai$markMoveToPos(double x, double y, double z, double speed, CallbackInfoReturnable<Boolean> cir) {
-        this.fasterai$navFlags |= 1;
+    private void fasterentity$markMoveToPos(double x, double y, double z, double speed, CallbackInfoReturnable<Boolean> cir) {
+        this.fasterentity$navFlags |= 1;
     }
 
     @Inject(method = "moveTo(Lnet/minecraft/world/entity/Entity;D)Z", at = @At("HEAD"))
-    private void fasterai$markMoveToEntity(Entity entity, double speed, CallbackInfoReturnable<Boolean> cir) {
-        this.fasterai$navFlags |= 1;
+    private void fasterentity$markMoveToEntity(Entity entity, double speed, CallbackInfoReturnable<Boolean> cir) {
+        this.fasterentity$navFlags |= 1;
     }
 
     @Inject(method = "recomputePath()V", at = @At("HEAD"))
-    private void fasterai$markRecompute(CallbackInfo ci) {
-        this.fasterai$navFlags |= 1;
+    private void fasterentity$markRecompute(CallbackInfo ci) {
+        this.fasterentity$navFlags |= 1;
     }
 
     // ------------------------------------------------------------------
@@ -221,42 +221,42 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     // ------------------------------------------------------------------
 
     @Inject(method = "tick()V", at = @At("HEAD"))
-    private void fasterai$beforeTick(CallbackInfo ci) {
+    private void fasterentity$beforeTick(CallbackInfo ci) {
         // 清理任何未被 createPath 消费的残留标记（例如子类重写了 createPath 未调用 super）
-        this.fasterai$navFlags = 0;
-        if (this.fasterai$pending != null) {
+        this.fasterentity$navFlags = 0;
+        if (this.fasterentity$pending != null) {
             AsyncPathManager.onNavigationTickOrQuery((PathNavigation) (Object) this);
         }
     }
 
     @Inject(method = "isDone()Z", at = @At("HEAD"))
-    private void fasterai$beforeIsDone(CallbackInfoReturnable<Boolean> cir) {
+    private void fasterentity$beforeIsDone(CallbackInfoReturnable<Boolean> cir) {
         // FlyingPathNavigation 重写了 tick() 且不调用 super.tick()，靠这里的 isDone() 应用结果并清理残留标记；
         // 绝大多数调用没有挂起请求：内联判空后直接返回，避免进入 AsyncPathManager 的虚调用与接口转换。
-        this.fasterai$navFlags = 0;
-        if (this.fasterai$pending != null) {
+        this.fasterentity$navFlags = 0;
+        if (this.fasterentity$pending != null) {
             AsyncPathManager.onNavigationTickOrQuery((PathNavigation) (Object) this);
         }
     }
 
     @Inject(method = "getPath()Lnet/minecraft/world/level/pathfinder/Path;", at = @At("HEAD"))
-    private void fasterai$beforeGetPath(CallbackInfoReturnable<Path> cir) {
-        if (this.fasterai$pending != null) {
+    private void fasterentity$beforeGetPath(CallbackInfoReturnable<Path> cir) {
+        if (this.fasterentity$pending != null) {
             AsyncPathManager.onNavigationTickOrQuery((PathNavigation) (Object) this);
         }
     }
 
     @Inject(method = "stop()V", at = @At("HEAD"))
-    private void fasterai$beforeStop(CallbackInfo ci) {
-        this.fasterai$navFlags = 0;
-        if (this.fasterai$pending != null) {
+    private void fasterentity$beforeStop(CallbackInfo ci) {
+        this.fasterentity$navFlags = 0;
+        if (this.fasterentity$pending != null) {
             AsyncPathManager.cancelPending((PathNavigation) (Object) this);
         }
     }
 
     @Inject(method = "moveTo(Lnet/minecraft/world/level/pathfinder/Path;D)Z", at = @At("HEAD"))
-    private void fasterai$beforeMoveToPath(@Nullable Path newPath, double speed, CallbackInfoReturnable<Boolean> cir) {
-        if (newPath != null && this.fasterai$pending != null) {
+    private void fasterentity$beforeMoveToPath(@Nullable Path newPath, double speed, CallbackInfoReturnable<Boolean> cir) {
+        if (newPath != null && this.fasterentity$pending != null) {
             // 调用方明确拿到了另一条路径：挂起的异步结果不再自动覆盖它
             AsyncPathManager.cancelPending((PathNavigation) (Object) this);
             PathStats.superseded.incrementAndGet();

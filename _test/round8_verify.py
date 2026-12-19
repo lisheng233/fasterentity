@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runtime verification for round 8: broadphase bucket-state queries with -Dfasterai.bpVerify=true.
+"""Runtime verification for round 8: broadphase bucket-state queries with -Dfasterentity.bpVerify=true.
 
 Starts prod-test with the built jar only, spawns the 1000-zombie arena, lets it run ~30 s,
 then scans the server log for broadphase verification summaries / mismatches.
@@ -15,8 +15,8 @@ sys.path.insert(0, str(BASE / "_test"))
 import prod_matrix as pm  # noqa: E402
 from stress_48x48 import parse_perf, parse_status, cleanup_entities, entity_count  # noqa: E402
 
-JAR = BASE / "build" / "libs" / "fasterai-1.1.0.jar"
-PROP = "-Dfasterai.bpVerify=true"
+JAR = BASE / "build" / "libs" / "fasterentity-1.1.0.jar"
+PROP = "-Dfasterentity.bpVerify=true"
 
 
 def log(msg=""):
@@ -24,7 +24,7 @@ def log(msg=""):
 
 
 def main():
-    pm.MODS["fasterai"] = JAR
+    pm.MODS["fasterentity"] = JAR
     pm.set_mods(False, None)
     args_path = pm.PROD / "user_jvm_args.txt"
     args = args_path.read_text(encoding="utf-8")
@@ -43,8 +43,8 @@ def main():
     try:
         pm.setup_world(rc)
         rc.cmd("function stress:build_arena")
-        rc.cmd("fasterai resetflags")
-        rc.cmd("fasterai toggle los 1")
+        rc.cmd("fasterentity resetflags")
+        rc.cmd("fasterentity toggle los 1")
         cleanup_entities(rc)
         rc.cmd("time set 18000")
         log("spawn: " + rc.cmd("function stress:spawn_all").strip()[:80])
@@ -53,9 +53,9 @@ def main():
             entity_count(rc, "@e[type=zombie]"), entity_count(rc, "@e[type=villager]")))
         for i in range(6):
             time.sleep(5)
-            p = parse_perf(rc.cmd("fasterai perf"))
+            p = parse_perf(rc.cmd("fasterentity perf"))
             log(f"  t+{5 * (i + 1)}s perf={p}")
-        st = parse_status(rc.cmd("fasterai status"))
+        st = parse_status(rc.cmd("fasterentity status"))
         log(f"status: flags=[{st.get('flags')}] submitted={st.get('submitted')} path={st.get('path')} "
             f"workerErrors={st.get('workerErrors')} zombies={entity_count(rc, '@e[type=zombie]')} "
             f"villagers={entity_count(rc, '@e[type=villager]')}")

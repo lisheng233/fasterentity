@@ -19,7 +19,7 @@ public abstract class NearestVisibleLivingEntitiesMixin {
         method = "<init>(Lnet/minecraft/world/entity/LivingEntity;Ljava/util/List;)V",
         at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap;<init>(I)V", remap = false),
         index = 0)
-    private int fasterai$capInitialCapacity(int expectedSize) {
+    private int fasterentity$capInitialCapacity(int expectedSize) {
         if (!FeatureFlags.brainOptimization) {
             return expectedSize;
         }

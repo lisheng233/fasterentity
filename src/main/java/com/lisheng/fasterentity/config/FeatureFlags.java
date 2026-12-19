@@ -5,8 +5,8 @@ import com.lisheng.fasterentity.async.AsyncPathExecutor;
 /**
  * 运行期生效开关（volatile，供 Mixin 热路径无锁读取）。
  *
- * <p>启动/配置重载时由 {@link #applyConfig()} 从 {@link FasterAiConfig} 同步；
- * 命令 {@code /fasterai toggle ...} 可以直接修改这些值做 A/B 对比，重启或重载配置后恢复为配置文件的值。
+ * <p>启动/配置重载时由 {@link #applyConfig()} 从 {@link FasterEntityConfig} 同步；
+ * 命令 {@code /fasterentity toggle ...} 可以直接修改这些值做 A/B 对比，重启或重载配置后恢复为配置文件的值。
  */
 public final class FeatureFlags {
 
@@ -39,29 +39,29 @@ public final class FeatureFlags {
 
     /** 把配置文件的值同步到运行期开关，并按新配置调整线程池。 */
     public static void applyConfig() {
-        logStartupStatus = FasterAiConfig.logStartupStatus();
+        logStartupStatus = FasterEntityConfig.logStartupStatus();
 
-        goalSelectorOptimization = FasterAiConfig.goalSelectorOptimization();
-        brainOptimization = FasterAiConfig.brainOptimization();
-        fastEntityDataAccess = FasterAiConfig.fastEntityDataAccess();
-        fastEntityLookup = FasterAiConfig.fastEntityLookup();
-        fastEntityBroadphase = FasterAiConfig.fastEntityBroadphase();
-        fastChunkLookup = FasterAiConfig.fastChunkLookup();
-        fastEntityBlockCache = FasterAiConfig.fastEntityBlockCache();
-        fastBlockCollisions = FasterAiConfig.fastBlockCollisions();
-        fastFluidCheck = FasterAiConfig.fastFluidCheck();
-        fastLadderCheck = FasterAiConfig.fastLadderCheck();
-        fastUnobservedTracking = FasterAiConfig.fastUnobservedTracking();
-        lineOfSightCacheTicks = FasterAiConfig.lineOfSightCacheTicks();
+        goalSelectorOptimization = FasterEntityConfig.goalSelectorOptimization();
+        brainOptimization = FasterEntityConfig.brainOptimization();
+        fastEntityDataAccess = FasterEntityConfig.fastEntityDataAccess();
+        fastEntityLookup = FasterEntityConfig.fastEntityLookup();
+        fastEntityBroadphase = FasterEntityConfig.fastEntityBroadphase();
+        fastChunkLookup = FasterEntityConfig.fastChunkLookup();
+        fastEntityBlockCache = FasterEntityConfig.fastEntityBlockCache();
+        fastBlockCollisions = FasterEntityConfig.fastBlockCollisions();
+        fastFluidCheck = FasterEntityConfig.fastFluidCheck();
+        fastLadderCheck = FasterEntityConfig.fastLadderCheck();
+        fastUnobservedTracking = FasterEntityConfig.fastUnobservedTracking();
+        lineOfSightCacheTicks = FasterEntityConfig.lineOfSightCacheTicks();
 
-        asyncPathfinding = FasterAiConfig.asyncPathfinding();
-        asyncBrainMoveTo = FasterAiConfig.asyncBrainMoveTo();
-        asyncThreadsConfigured = FasterAiConfig.asyncThreads();
-        asyncMaxRadius = FasterAiConfig.asyncMaxRadius();
-        asyncMaxStaleTicks = FasterAiConfig.asyncMaxStaleTicks();
-        asyncMaxPendingTasks = FasterAiConfig.asyncMaxPendingTasks();
-        asyncMaxSnapshotSections = FasterAiConfig.asyncMaxSnapshotSections();
-        asyncVerifyAlways = FasterAiConfig.asyncVerify();
+        asyncPathfinding = FasterEntityConfig.asyncPathfinding();
+        asyncBrainMoveTo = FasterEntityConfig.asyncBrainMoveTo();
+        asyncThreadsConfigured = FasterEntityConfig.asyncThreads();
+        asyncMaxRadius = FasterEntityConfig.asyncMaxRadius();
+        asyncMaxStaleTicks = FasterEntityConfig.asyncMaxStaleTicks();
+        asyncMaxPendingTasks = FasterEntityConfig.asyncMaxPendingTasks();
+        asyncMaxSnapshotSections = FasterEntityConfig.asyncMaxSnapshotSections();
+        asyncVerifyAlways = FasterEntityConfig.asyncVerify();
 
         AsyncPathExecutor.reconfigure();
     }

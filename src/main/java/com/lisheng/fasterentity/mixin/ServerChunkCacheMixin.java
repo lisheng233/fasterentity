@@ -37,25 +37,25 @@ public abstract class ServerChunkCacheMixin {
 
     @Shadow @Final Thread mainThread;
 
-    @Unique private Long2ObjectOpenHashMap<ChunkAccess> fasterai$fullChunkCache;
-    @Unique private long fasterai$fullChunkCacheTick = Long.MIN_VALUE;
+    @Unique private Long2ObjectOpenHashMap<ChunkAccess> fasterentity$fullChunkCache;
+    @Unique private long fasterentity$fullChunkCacheTick = Long.MIN_VALUE;
 
     @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$beforeGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
+    private void fasterentity$beforeGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
                                          CallbackInfoReturnable<ChunkAccess> cir) {
         if (!FeatureFlags.fastChunkLookup || status != ChunkStatus.FULL
             || Thread.currentThread() != this.mainThread) {
             return;
         }
         long tick = this.level.getGameTime();
-        Long2ObjectOpenHashMap<ChunkAccess> cache = this.fasterai$fullChunkCache;
+        Long2ObjectOpenHashMap<ChunkAccess> cache = this.fasterentity$fullChunkCache;
         if (cache == null) {
             return;
         }
-        if (this.fasterai$fullChunkCacheTick != tick) {
+        if (this.fasterentity$fullChunkCacheTick != tick) {
             cache.clear();
-            this.fasterai$fullChunkCacheTick = tick;
+            this.fasterentity$fullChunkCacheTick = tick;
             return;
         }
         ChunkAccess chunk = cache.get(ChunkPos.asLong(chunkX, chunkZ));
@@ -66,7 +66,7 @@ public abstract class ServerChunkCacheMixin {
 
     @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
         at = @At("RETURN"))
-    private void fasterai$afterGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
+    private void fasterentity$afterGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
                                         CallbackInfoReturnable<ChunkAccess> cir) {
         if (!FeatureFlags.fastChunkLookup || status != ChunkStatus.FULL
             || Thread.currentThread() != this.mainThread) {
@@ -77,14 +77,14 @@ public abstract class ServerChunkCacheMixin {
             return;
         }
         long tick = this.level.getGameTime();
-        Long2ObjectOpenHashMap<ChunkAccess> cache = this.fasterai$fullChunkCache;
+        Long2ObjectOpenHashMap<ChunkAccess> cache = this.fasterentity$fullChunkCache;
         if (cache == null) {
             cache = new Long2ObjectOpenHashMap<>(256);
-            this.fasterai$fullChunkCache = cache;
-        } else if (this.fasterai$fullChunkCacheTick != tick) {
+            this.fasterentity$fullChunkCache = cache;
+        } else if (this.fasterentity$fullChunkCacheTick != tick) {
             cache.clear();
         }
-        this.fasterai$fullChunkCacheTick = tick;
+        this.fasterentity$fullChunkCacheTick = tick;
         cache.put(ChunkPos.asLong(chunkX, chunkZ), result);
     }
 }

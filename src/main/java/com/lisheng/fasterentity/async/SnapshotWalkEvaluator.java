@@ -27,7 +27,7 @@ import java.util.HashMap;
  *   <li>节点表 / 方块类型缓存用手动 get/put，去掉 {@code computeIfAbsent} 的 lambda 调用；</li>
  *   <li>碰撞查询不携带实体（PathSnapshot 是纯方块快照，世界边界附近已回退同步寻路）。</li>
  * </ul>
- * 输出路径在 {@code /fasterai verify} 模式下与同快照的主线程原版 PathFinder 逐节点比对（预期 0 不一致）。
+ * 输出路径在 {@code /fasterentity verify} 模式下与同快照的主线程原版 PathFinder 逐节点比对（预期 0 不一致）。
  */
 public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
 

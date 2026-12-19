@@ -20,20 +20,20 @@ import java.util.EnumSet;
 @Mixin(value = Goal.class, priority = 1100)
 public abstract class GoalMixin implements GoalFlagsDuck {
 
-    @Unique private int fasterai$flagsMask;
-    @Unique private boolean fasterai$flagsMaskDirty = true;
+    @Unique private int fasterentity$flagsMask;
+    @Unique private boolean fasterentity$flagsMaskDirty = true;
 
     @Override
-    public int fasterai$flagsMask() {
-        if (this.fasterai$flagsMaskDirty) {
-            this.fasterai$flagsMask = GoalFlagsDuck.computeMask(((Goal) (Object) this).getFlags());
-            this.fasterai$flagsMaskDirty = false;
+    public int fasterentity$flagsMask() {
+        if (this.fasterentity$flagsMaskDirty) {
+            this.fasterentity$flagsMask = GoalFlagsDuck.computeMask(((Goal) (Object) this).getFlags());
+            this.fasterentity$flagsMaskDirty = false;
         }
-        return this.fasterai$flagsMask;
+        return this.fasterentity$flagsMask;
     }
 
     @Inject(method = "setFlags", at = @At("TAIL"))
-    private void fasterai$afterSetFlags(EnumSet<Goal.Flag> flags, CallbackInfo ci) {
-        this.fasterai$flagsMaskDirty = true;
+    private void fasterentity$afterSetFlags(EnumSet<Goal.Flag> flags, CallbackInfo ci) {
+        this.fasterentity$flagsMaskDirty = true;
     }
 }

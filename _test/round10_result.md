@@ -2,7 +2,7 @@
 
 ## 统计定位（4 格网格基线）
 
-使用临时统计（`-Dfasterai.bpStats=true`，1000 僵尸 + 50 抗性 V 村民，48×48 围场；临时统计代码测完后已移除）：
+使用临时统计（`-Dfasterentity.bpStats=true`，1000 僵尸 + 50 抗性 V 村民，48×48 围场；临时统计代码测完后已移除）：
 
 - 4 格网格（6×6×6 = 216 桶）：约 105 万次带索引查询，`avgCells=1.76`、`avgCand=18.11`、`avgHits=1.36`、`avgRes=1.36`，`sortCalls` 占 35%，`avgSortN=2.84`。
 - 约 92% 的候选被 AABB 拒绝 —— 4 格一格过粗，每次查询扫描的候选实体过多。
@@ -10,10 +10,10 @@
 ## 变更
 
 - **网格细化**：`EntityBroadphase.CELL_SHIFT` 2 → 1（2 格一格），每 16³ 区块段 8×8×8 子格 + 四周 1 格 padding = 10×10×10 = 1000 桶；局部子格范围打包由 6×3 bit 改为 6×4 bit（`CELL_BITS=4, CELL_MASK=15`）。
-- **延迟分桶**：实体数 ≤8 的稀疏区块段不分配 `Object[1000]`，也不维护桶；首次超过 8 个实体时 `fasterai$buildBuckets()` 一次性从 `storage.allInstances()` 构建；桶一旦构建就保留，避免阈值抖动重建。
-- **区块段缓存基准坐标**：`fasterai$setSectionKey` 时计算 `fasterai$baseX/Y/Z`，`computeCells` 与查询不再每次重算 `SectionPos.x/y/z << shift - PAD`。
+- **延迟分桶**：实体数 ≤8 的稀疏区块段不分配 `Object[1000]`，也不维护桶；首次超过 8 个实体时 `fasterentity$buildBuckets()` 一次性从 `storage.allInstances()` 构建；桶一旦构建就保留，避免阈值抖动重建。
+- **区块段缓存基准坐标**：`fasterentity$setSectionKey` 时计算 `fasterentity$baseX/Y/Z`，`computeCells` 与查询不再每次重算 `SectionPos.x/y/z << shift - PAD`。
 - **状态缓存当前碰撞箱**：`EntityBroadphaseState.box` 随 `indexAdd` / `indexUpdate`（`setBoundingBox` TAIL）更新；查询用 `state.box.intersects(box)` 过滤候选，只在命中时读取 `state.entity`。
-- **暂存复用**：`BroadphaseScratch` 改为区块段字段 `fasterai$scratch` 复用，去掉每查询 ThreadLocal 查找（保留 `inUse` 重入时新建）。
+- **暂存复用**：`BroadphaseScratch` 改为区块段字段 `fasterentity$scratch` 复用，去掉每查询 ThreadLocal 查找（保留 `inUse` 重入时新建）。
 
 ## 统计对比（2 格网格）
 
@@ -25,7 +25,7 @@
 
 ## 正确性验证
 
-`prod-test` 独立 Forge 1.20.1-47.3.0 服务器，1000 僵尸 + 50 抗性 V 村民，`-Dfasterai.bpVerify=true` 30 s：
+`prod-test` 独立 Forge 1.20.1-47.3.0 服务器，1000 僵尸 + 50 抗性 V 村民，`-Dfasterentity.bpVerify=true` 30 s：
 
 - 宽相逐查询对比原版列表结果：**1,800,000+ checks, mismatches=0**（无任何不一致日志）；
 - 异步寻路：`submitted=23701, path=23365, workerErrors=0`；

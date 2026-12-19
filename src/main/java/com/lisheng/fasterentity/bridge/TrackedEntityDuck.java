@@ -9,15 +9,15 @@ import java.util.List;
 /** 由 {@code TrackedEntityMixin}（ChunkMap.TrackedEntity）实现，供 {@code ChunkMapMixin} 重写 tick 循环使用。 */
 public interface TrackedEntityDuck {
 
-    Entity fasterai$entity();
+    Entity fasterentity$entity();
 
-    SectionPos fasterai$lastSectionPos();
+    SectionPos fasterentity$lastSectionPos();
 
-    void fasterai$setLastSectionPos(SectionPos pos);
+    void fasterentity$setLastSectionPos(SectionPos pos);
 
-    void fasterai$updatePlayers(List<ServerPlayer> players);
+    void fasterentity$updatePlayers(List<ServerPlayer> players);
 
-    void fasterai$sendChanges();
+    void fasterentity$sendChanges();
 
-    boolean fasterai$shouldSendChanges();
+    boolean fasterentity$shouldSendChanges();
 }

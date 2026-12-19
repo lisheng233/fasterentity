@@ -28,18 +28,18 @@ import java.util.Arrays;
 @Mixin(value = Level.class, priority = 1100)
 public abstract class LevelMixin {
 
-    @Unique private long[] fasterai$chunkKeys;
-    @Unique private long[] fasterai$chunkTicks;
-    @Unique private ChunkAccess[] fasterai$chunkValues;
+    @Unique private long[] fasterentity$chunkKeys;
+    @Unique private long[] fasterentity$chunkTicks;
+    @Unique private ChunkAccess[] fasterentity$chunkValues;
 
     @Unique
-    private static int fasterai$slot(int chunkX, int chunkZ) {
+    private static int fasterentity$slot(int chunkX, int chunkZ) {
         return (chunkX * 31 + chunkZ * 17) & 127;
     }
 
     @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$beforeGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
+    private void fasterentity$beforeGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
                                          CallbackInfoReturnable<ChunkAccess> cir) {
         if (!FeatureFlags.fastChunkLookup || status != ChunkStatus.FULL) {
             return;
@@ -51,14 +51,14 @@ public abstract class LevelMixin {
         if (server == null || !server.isSameThread()) {
             return;
         }
-        long[] keys = this.fasterai$chunkKeys;
+        long[] keys = this.fasterentity$chunkKeys;
         if (keys == null) {
             return;
         }
-        int slot = fasterai$slot(chunkX, chunkZ);
+        int slot = fasterentity$slot(chunkX, chunkZ);
         if (keys[slot] == ChunkPos.asLong(chunkX, chunkZ)
-            && this.fasterai$chunkTicks[slot] == serverLevel.getGameTime()) {
-            ChunkAccess cached = this.fasterai$chunkValues[slot];
+            && this.fasterentity$chunkTicks[slot] == serverLevel.getGameTime()) {
+            ChunkAccess cached = this.fasterentity$chunkValues[slot];
             if (cached != null) {
                 cir.setReturnValue(cached);
             }
@@ -67,7 +67,7 @@ public abstract class LevelMixin {
 
     @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
         at = @At("RETURN"))
-    private void fasterai$afterGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
+    private void fasterentity$afterGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
                                         CallbackInfoReturnable<ChunkAccess> cir) {
         if (!FeatureFlags.fastChunkLookup || status != ChunkStatus.FULL) {
             return;
@@ -83,19 +83,19 @@ public abstract class LevelMixin {
         if (result == null) {
             return;
         }
-        long[] keys = this.fasterai$chunkKeys;
+        long[] keys = this.fasterentity$chunkKeys;
         if (keys == null) {
             keys = new long[128];
             Arrays.fill(keys, Long.MIN_VALUE);
             long[] ticks = new long[128];
             Arrays.fill(ticks, Long.MIN_VALUE);
-            this.fasterai$chunkKeys = keys;
-            this.fasterai$chunkTicks = ticks;
-            this.fasterai$chunkValues = new ChunkAccess[128];
+            this.fasterentity$chunkKeys = keys;
+            this.fasterentity$chunkTicks = ticks;
+            this.fasterentity$chunkValues = new ChunkAccess[128];
         }
-        int slot = fasterai$slot(chunkX, chunkZ);
+        int slot = fasterentity$slot(chunkX, chunkZ);
         keys[slot] = ChunkPos.asLong(chunkX, chunkZ);
-        this.fasterai$chunkTicks[slot] = serverLevel.getGameTime();
-        this.fasterai$chunkValues[slot] = result;
+        this.fasterentity$chunkTicks[slot] = serverLevel.getGameTime();
+        this.fasterentity$chunkValues[slot] = result;
     }
 }

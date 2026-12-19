@@ -23,45 +23,45 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDuck {
 
     /** 0 = 未计算，1 = 无流体，2 = 含流体。 */
-    @Unique private byte fasterai$fluidPresence;
+    @Unique private byte fasterentity$fluidPresence;
     /** 0 = 未计算，1 = 无 MOVING_PISTON，2 = 含 MOVING_PISTON。 */
-    @Unique private byte fasterai$movingPistonPresence;
+    @Unique private byte fasterentity$movingPistonPresence;
 
     @Shadow
     public abstract boolean maybeHas(java.util.function.Predicate<BlockState> predicate);
 
     @Inject(method = "setBlockState(IIILnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",
         at = @At("HEAD"))
-    private void fasterai$invalidateOnSetBlock(int x, int y, int z, BlockState state, boolean moved,
+    private void fasterentity$invalidateOnSetBlock(int x, int y, int z, BlockState state, boolean moved,
                                                CallbackInfoReturnable<BlockState> cir) {
-        this.fasterai$fluidPresence = 0;
-        this.fasterai$movingPistonPresence = 0;
+        this.fasterentity$fluidPresence = 0;
+        this.fasterentity$movingPistonPresence = 0;
     }
 
     @Inject(method = "read(Lnet/minecraft/network/FriendlyByteBuf;)V", at = @At("HEAD"))
-    private void fasterai$invalidateOnRead(FriendlyByteBuf buf, CallbackInfo ci) {
-        this.fasterai$fluidPresence = 0;
-        this.fasterai$movingPistonPresence = 0;
+    private void fasterentity$invalidateOnRead(FriendlyByteBuf buf, CallbackInfo ci) {
+        this.fasterentity$fluidPresence = 0;
+        this.fasterentity$movingPistonPresence = 0;
     }
 
     @Override
-    public boolean fasterai$hasFluid() {
-        byte presence = this.fasterai$fluidPresence;
+    public boolean fasterentity$hasFluid() {
+        byte presence = this.fasterentity$fluidPresence;
         if (presence == 0) {
             boolean has = this.maybeHas(state -> !state.getFluidState().isEmpty());
             presence = (byte) (has ? 2 : 1);
-            this.fasterai$fluidPresence = presence;
+            this.fasterentity$fluidPresence = presence;
         }
         return presence == 2;
     }
 
     @Override
-    public boolean fasterai$hasMovingPiston() {
-        byte presence = this.fasterai$movingPistonPresence;
+    public boolean fasterentity$hasMovingPiston() {
+        byte presence = this.fasterentity$movingPistonPresence;
         if (presence == 0) {
             boolean has = this.maybeHas(state -> state.is(Blocks.MOVING_PISTON));
             presence = (byte) (has ? 2 : 1);
-            this.fasterai$movingPistonPresence = presence;
+            this.fasterentity$movingPistonPresence = presence;
         }
         return presence == 2;
     }

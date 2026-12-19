@@ -3,13 +3,13 @@
 ## 变更
 
 - **查询边界提升 + 内联相交判定**：`tryQueryIndexed` 进入扫描循环前把 `box` 的 6 个边界读入局部变量（`qMinX/qMinY/qMinZ/qMaxX/qMaxY/qMaxZ`），同时复用于 `Mth.floor` 子格范围计算与每个候选的相交判定；候选循环内直接比较 `state.box` 的 6 个字段，条件与 `AABB.intersects` 的严格 `<` / `>` 语义完全一致，避免每个候选重复从 `box` 读取 6 个边界。
-- **`foreignAccessCount` 替代 `storage.size()`**：在 `EntitySection.add/remove` 的 TAIL 注入中维护非 `Entity` 的 `EntityAccess` 计数（`fasterai$foreignAccessCount`）；带索引查询早退条件由 `indexedCount != storage.size()` 改为 `foreignAccessCount != 0`，每查询省去一次 `ClassInstanceMultiMap.size()` 虚调用；存在非 Entity 元素时仍回退原始列表遍历。
+- **`foreignAccessCount` 替代 `storage.size()`**：在 `EntitySection.add/remove` 的 TAIL 注入中维护非 `Entity` 的 `EntityAccess` 计数（`fasterentity$foreignAccessCount`）；带索引查询早退条件由 `indexedCount != storage.size()` 改为 `foreignAccessCount != 0`，每查询省去一次 `ClassInstanceMultiMap.size()` 虚调用；存在非 Entity 元素时仍回退原始列表遍历。
 - **oversized 列表免时间戳**：oversized 列表内每个实体只出现一次且不与普通桶重叠，扫描时不再写/查 `state.stamp`。
 - **试探后回退**：尝试过「桶按 order 有序插入 + 单格子查询跳过排序」，但单格子查询占比低、且每次桶插入/移动增加有序维护成本，实测无收益，已回退；保留按需混合排序（n ≤ 17 插入，更大三数取中快排）。
 
 ## 正确性验证
 
-`prod-test` 独立 Forge 1.20.1-47.3.0 服务器，1000 僵尸 + 50 抗性 V 村民，`-Dfasterai.bpVerify=true` 30 s：
+`prod-test` 独立 Forge 1.20.1-47.3.0 服务器，1000 僵尸 + 50 抗性 V 村民，`-Dfasterentity.bpVerify=true` 30 s：
 
 - 宽相逐查询对比原版列表结果：**1,800,000+ checks, mismatches=0**；
 - 异步寻路：`submitted=24136, path=23646, workerErrors=0`；
@@ -20,7 +20,7 @@
 
 | 指标 | 第 12 轮基线 | 第 13 轮 |
 | --- | ---: | ---: |
-| `EntitySection.fasterai$tryQueryIndexed` 自耗时 | **390 ms** | **265 ms** |
+| `EntitySection.fasterentity$tryQueryIndexed` 自耗时 | **390 ms** | **265 ms** |
 | 占 wall | 1.95% | **1.33%** |
 | 占 active | 6.43% | **5.02%** |
 | 服务器线程空闲 | 69.60% | 73.59% |

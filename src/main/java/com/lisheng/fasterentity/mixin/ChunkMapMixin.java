@@ -37,8 +37,8 @@ import java.util.List;
 @Mixin(value = ChunkMap.class, priority = 1100)
 public abstract class ChunkMapMixin {
 
-    @Unique private final long[] fasterai$tickingKeys = new long[16];
-    @Unique private final boolean[] fasterai$tickingValues = new boolean[16];
+    @Unique private final long[] fasterentity$tickingKeys = new long[16];
+    @Unique private final boolean[] fasterentity$tickingValues = new boolean[16];
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     // 必须带描述符：ChunkMap 有两个 tick 重载。只写 "tick" 时注解处理器会把它重映射成
@@ -46,34 +46,34 @@ public abstract class ChunkMapMixin {
     // 原版卸载流程而不是实体追踪循环 —— 区块永不卸载，退出时 stopServer 的 hasWork 循环卡死。
     // 实体追踪循环是无参的 tick()（m_140421_）。
     @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true)
-    private void fasterai$tickFast(CallbackInfo ci) {
+    private void fasterentity$tickFast(CallbackInfo ci) {
         if (!FeatureFlags.fastUnobservedTracking) {
             return;
         }
         ChunkMapAccessor accessor = (ChunkMapAccessor) (Object) this;
         List<ServerPlayer> changedPlayers = new ArrayList<>();
-        List<ServerPlayer> players = accessor.fasterai$level().players();
+        List<ServerPlayer> players = accessor.fasterentity$level().players();
         DistanceManager distanceManager = ((ChunkMap) (Object) this).getDistanceManager();
-        long[] tickingKeys = this.fasterai$tickingKeys;
-        boolean[] tickingValues = this.fasterai$tickingValues;
+        long[] tickingKeys = this.fasterentity$tickingKeys;
+        boolean[] tickingValues = this.fasterentity$tickingValues;
         for (int i = 0; i < tickingKeys.length; i++) {
             tickingKeys[i] = Long.MIN_VALUE;
         }
-        for (Object value : accessor.fasterai$entityMap().values()) {
+        for (Object value : accessor.fasterentity$entityMap().values()) {
             TrackedEntityDuck tracked = (TrackedEntityDuck) value;
-            SectionPos last = tracked.fasterai$lastSectionPos();
-            Entity entity = tracked.fasterai$entity();
+            SectionPos last = tracked.fasterentity$lastSectionPos();
+            Entity entity = tracked.fasterentity$entity();
             BlockPos pos = entity.blockPosition();
             int sx = SectionPos.blockToSectionCoord(pos.getX());
             int sy = SectionPos.blockToSectionCoord(pos.getY());
             int sz = SectionPos.blockToSectionCoord(pos.getZ());
             boolean changed = last == null || last.x() != sx || last.y() != sy || last.z() != sz;
             if (changed) {
-                tracked.fasterai$updatePlayers(players);
+                tracked.fasterentity$updatePlayers(players);
                 if (entity instanceof ServerPlayer player) {
                     changedPlayers.add(player);
                 }
-                tracked.fasterai$setLastSectionPos(SectionPos.of(pos));
+                tracked.fasterentity$setLastSectionPos(SectionPos.of(pos));
             }
             long chunkKey = ChunkPos.asLong(sx, sz);
             int slot = (sx * 5 + sz) & 15;
@@ -85,13 +85,13 @@ public abstract class ChunkMapMixin {
                 tickingKeys[slot] = chunkKey;
                 tickingValues[slot] = ticking;
             }
-            if ((changed || ticking) && tracked.fasterai$shouldSendChanges()) {
-                tracked.fasterai$sendChanges();
+            if ((changed || ticking) && tracked.fasterentity$shouldSendChanges()) {
+                tracked.fasterentity$sendChanges();
             }
         }
         if (!changedPlayers.isEmpty()) {
-            for (Object value : accessor.fasterai$entityMap().values()) {
-                ((TrackedEntityDuck) value).fasterai$updatePlayers(changedPlayers);
+            for (Object value : accessor.fasterentity$entityMap().values()) {
+                ((TrackedEntityDuck) value).fasterentity$updatePlayers(changedPlayers);
             }
         }
         ci.cancel();

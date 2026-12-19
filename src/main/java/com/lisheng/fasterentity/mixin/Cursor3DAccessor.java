@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface Cursor3DAccessor {
 
     @Accessor("index")
-    void fasterai$setIndex(int index);
+    void fasterentity$setIndex(int index);
 
     @Accessor("end")
-    int fasterai$end();
+    int fasterentity$end();
 }

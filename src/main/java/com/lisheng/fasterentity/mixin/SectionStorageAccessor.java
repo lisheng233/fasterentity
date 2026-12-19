@@ -17,11 +17,11 @@ import java.util.Optional;
 public interface SectionStorageAccessor {
 
     @Accessor("storage")
-    Long2ObjectMap<Optional<Object>> fasterai$rawStorage();
+    Long2ObjectMap<Optional<Object>> fasterentity$rawStorage();
 
     @Accessor("levelHeightAccessor")
-    LevelHeightAccessor fasterai$heightAccessor();
+    LevelHeightAccessor fasterentity$heightAccessor();
 
     @Invoker("getOrLoad")
-    Optional<Object> fasterai$getOrLoad(long sectionKey);
+    Optional<Object> fasterentity$getOrLoad(long sectionKey);
 }

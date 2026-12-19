@@ -3,7 +3,7 @@
 
 Outputs under _test/huizai_client/:
   mods/, config/, kubejs/, ... copied from the instance (instance itself untouched)
-  config/fasterai-common.toml  -> threads=16, maxRadius=64, all flags on
+  config/fasterentity-common.toml  -> threads=16, maxRadius=64, all flags on
   saves/yvhuizai/              -> fresh bedrock-only superflat world with datapack yvtest
 """
 import json
@@ -20,7 +20,7 @@ BASE = Path(__file__).resolve().parent.parent
 SRC = Path(r"D:\programs\mc\.minecraft\versions\The Immortal Path Of Yvanchu 1.20.1-1.0pre")
 DST = BASE / "_test" / "huizai_client"
 
-FASTERAI_TOML = """# FasterAI test config: 16 worker threads, all optimizations on, maxRadius=64.
+FASTERAI_TOML = """# FasterEntity test config: 16 worker threads, all optimizations on, maxRadius=64.
 [general]
 \tlogStartupStatus = true
 
@@ -106,7 +106,7 @@ def write_smoke_pack(fn):
         "gamemode creative @a",
         "tp @a 0 -63 0 0 0",
         "say [yvtest] player joined, teleported to 0 -63 0",
-        "fasterai status",
+        "fasterentity status",
         "huizai level get minecraft:overworld",
     ]) + "\n")
     write(fn / "s1_wait.mcfunction", "\n".join([
@@ -135,7 +135,7 @@ def write_smoke_pack(fn):
         "say [yvtest] walls cleared",
         "huizai level set minecraft:overworld 7",
         "huizai level get minecraft:overworld",
-        "fasterai status",
+        "fasterentity status",
         "save-all flush",
         "say [yvtest] smoke setup phase complete",
     ]) + "\n")
@@ -164,8 +164,8 @@ def main():
                  "resourcepacks", "moonlight-global-datapacks"]:
         copy_tree(name)
 
-    # FasterAI config
-    write(DST / "config" / "fasterai-common.toml", FASTERAI_TOML)
+    # FasterEntity config
+    write(DST / "config" / "fasterentity-common.toml", FASTERAI_TOML)
 
     # Disable spark background profiler & FTB automatic backups in the clone
     spark_cfg = DST / "config" / "spark" / "config.json"

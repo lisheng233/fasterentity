@@ -1,5 +1,5 @@
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
-WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor (file:/D:/programs/coding/yvanchu/1.20.1fasterai/_test/hy_server/mods/spark-1.10.53-forge.jar)
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor (file:/D:/programs/coding/yvanchu/1.20.1fasterentity/_test/hy_server/mods/spark-1.10.53-forge.jar)
 WARNING: Please consider reporting this to the maintainers of class me.lucko.spark.lib.protobuf.UnsafeUtil$MemoryAccessor
 WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
 threads=38 timeWindows=1
@@ -69,9 +69,9 @@ threads=38 timeWindows=1
             <- 1240.0% �� net.minecraftforge.eventbus.EventBus$$Lambda$4006/0x00000213e8b89870.invoke
   0.66%        165 ms  net.minecraft.server.MinecraftServer.runServer
             <- 15200.0% �� net.minecraft.server.MinecraftServer.lambda$spin$2
-  0.60%        150 ms  net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
-            <- 140.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterai$getEntitiesFast
-            <-  20.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterai$getEntitiesTypedFast
+  0.60%        150 ms  net.minecraft.world.level.entity.EntitySection.fasterentity$tryQueryIndexed
+            <- 140.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterentity$getEntitiesFast
+            <-  20.0% �� net.minecraft.world.level.entity.EntitySection.handler$zil000$fasterentity$getEntitiesTypedFast
   0.58%        145 ms  net.minecraft.world.entity.LivingEntity.isAlive
             <-  37.9% �� slimeknights.tconstruct.tools.logic.ToolEvents.livingWalk
             <-  31.0% �� com.lisheng.yvanchuhuizai.entity.ai.XiesuiTargetGoal.canHunt
@@ -84,18 +84,18 @@ threads=38 timeWindows=1
   0.44%        110 ms  jdk.internal.misc.Unsafe.allocateInstance
             <- 100.0% �� java.lang.invoke.DirectMethodHandle.allocateInstance
   0.44%        110 ms  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
-            <-  59.1% �� net.minecraft.world.level.entity.EntitySectionStorage.handler$zim000$fasterai$forEachAccessibleFast
-            <-  27.3% �� net.minecraft.server.level.ServerChunkCache.handler$zjg000$fasterai$beforeGetChunk
+            <-  59.1% �� net.minecraft.world.level.entity.EntitySectionStorage.handler$zim000$fasterentity$forEachAccessibleFast
+            <-  27.3% �� net.minecraft.server.level.ServerChunkCache.handler$zjg000$fasterentity$beforeGetChunk
             <-  13.6% �� net.minecraft.world.level.entity.PersistentEntitySectionManager.canPositionTick
   0.42%        105 ms  net.minecraft.world.level.PathNavigationRegion.<init>
             <- 104.8% �� com.lisheng.fasterentity.async.AsyncPathManager.fallbackSync
   0.40%        100 ms  net.minecraft.world.entity.ai.goal.WrappedGoal.getFlags
-            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.handler$zin000$fasterai$tick
+            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.handler$zin000$fasterentity$tick
   0.38%         95 ms  net.minecraft.world.level.pathfinder.WalkNodeEvaluator.checkNeighbourBlocks
             <- 4200.0% �� net.minecraft.world.level.pathfinder.FlyNodeEvaluator.getBlockPathType
   0.38%         95 ms  java.util.ImmutableCollections$SetN.probe
             <- 100.0% �� java.util.ImmutableCollections$SetN.contains
-  0.36%         90 ms  net.minecraft.world.level.BlockCollisions.handler$zih000$fasterai$computeNext
+  0.36%         90 ms  net.minecraft.world.level.BlockCollisions.handler$zih000$fasterentity$computeNext
             <- 144.4% �� net.minecraft.world.level.BlockCollisions.computeNext
   0.36%         90 ms  net.minecraft.world.entity.ai.attributes.AttributeMap.getInstance
             <- 116.7% �� net.minecraft.world.entity.LivingEntity.getAttribute

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tiny RCON batch client for local FasterAI tests.
+"""Tiny RCON batch client for local FasterEntity tests.
 Usage: python _test/rcon.py "cmd1" "cmd2" ...   (or pipe commands on stdin with -)
 Env: RCON_HOST, RCON_PORT, RCON_PASS, RCON_DELAY_MS
 """
@@ -11,7 +11,7 @@ import time
 
 HOST = os.environ.get("RCON_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RCON_PORT", "25576"))
-PASS = os.environ.get("RCON_PASS", "fasterai")
+PASS = os.environ.get("RCON_PASS", "fasterentity")
 DELAY = int(os.environ.get("RCON_DELAY_MS", "80"))
 
 

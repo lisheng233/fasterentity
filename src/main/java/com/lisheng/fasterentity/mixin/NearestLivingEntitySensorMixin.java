@@ -36,7 +36,7 @@ public abstract class NearestLivingEntitySensorMixin {
 
     @Inject(method = "doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
         at = @At("HEAD"), cancellable = true)
-    private void fasterai$doTick(ServerLevel level, LivingEntity body, CallbackInfo ci) {
+    private void fasterentity$doTick(ServerLevel level, LivingEntity body, CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
             return;
         }

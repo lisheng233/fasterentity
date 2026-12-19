@@ -3,7 +3,7 @@
 
 Prereq:
   - hy_server installed Forge 1.20.1-47.4.23 server + mods/configs from modpack
-    (see setup_hy_server.py) + fixed fasterai-1.1.0.jar + exfakeplayer-0.2.0.jar
+    (see setup_hy_server.py) + fixed fasterentity-1.1.0.jar + exfakeplayer-0.2.0.jar
   - hy_datapack/ contains the hy datapack functions (clear_walls, summon_horde)
 """
 import shutil

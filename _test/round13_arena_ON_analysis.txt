@@ -2,7 +2,7 @@ threads=25 timeWindows=1
 
 === threads (attributed wall ms) ===
     459310 ms   31.51%  Worker-Main (x23)
-    319520 ms   21.92%  FasterAI-Path (x16)
+    319520 ms   21.92%  FasterEntity-Path (x16)
     119820 ms    8.22%  modloading-worker (x6)
     119775 ms    8.22%  spark-java-sampler-0 (x6)
      59910 ms    4.11%  IO-Worker (x3)
@@ -28,16 +28,16 @@ threads=25 timeWindows=1
 --- TOP SELF (+ �����߹���) ---
  73.59%      14695 ms  jdk.internal.misc.Unsafe.park
             <- 100.0% �� java.util.concurrent.locks.LockSupport.parkNanos
-  2.13%        425 ms  net.minecraft.world.level.BlockCollisions.handler$zzb000$fasterai$computeNext
+  2.13%        425 ms  net.minecraft.world.level.BlockCollisions.handler$zzb000$fasterentity$computeNext
             <- 114.1% �� net.minecraft.world.level.BlockCollisions.computeNext
-  1.33%        265 ms  net.minecraft.world.level.entity.EntitySection.fasterai$tryQueryIndexed
-            <- 145.3% �� net.minecraft.world.level.entity.EntitySection.handler$zzf000$fasterai$getEntitiesFast
+  1.33%        265 ms  net.minecraft.world.level.entity.EntitySection.fasterentity$tryQueryIndexed
+            <- 145.3% �� net.minecraft.world.level.entity.EntitySection.handler$zzf000$fasterentity$getEntitiesFast
   0.98%        195 ms  com.lisheng.fasterentity.async.AsyncPathManager.onNavigationTickOrQuery
-            <-  97.4% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterai$beforeIsDone
-            <-   2.6% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterai$beforeTick
+            <-  97.4% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterentity$beforeIsDone
+            <-   2.6% �� net.minecraft.world.entity.ai.navigation.PathNavigation.handler$zzp000$fasterentity$beforeTick
   0.85%        170 ms  net.minecraft.world.level.BlockGetter.lambda$clip$2
             <- 129.4% �� net.minecraft.world.level.BlockGetter$$Lambda$7272/0x0000012501f0f5c8.apply
-  0.73%        145 ms  net.minecraft.world.entity.Entity.handler$zze000$fasterai$skipFluidScanWhenDry
+  0.73%        145 ms  net.minecraft.world.entity.Entity.handler$zze000$fasterentity$skipFluidScanWhenDry
             <- 100.0% �� net.minecraft.world.entity.Entity.updateFluidHeightAndDoFluidPushing
   0.55%        110 ms  net.minecraft.world.entity.LivingEntity.onClimbable
             <- 131.8% �� net.minecraft.world.entity.LivingEntity.isPushable
@@ -71,9 +71,9 @@ threads=25 timeWindows=1
   0.35%         70 ms  net.minecraft.world.level.PathNavigationRegion.<init>
             <- 100.0% �� com.lisheng.fasterentity.async.AsyncPathManager.tryCreatePath
   0.33%         65 ms  net.minecraft.world.entity.ai.goal.WrappedGoal.requiresUpdateEveryTick
-            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.fasterai$tickRunningGoals
-  0.30%         60 ms  net.minecraft.world.entity.Entity.fasterai$getCachedBlockState
-            <- 100.0% �� net.minecraft.world.entity.Entity.handler$zze000$fasterai$getOnPosCached
+            <- 100.0% �� net.minecraft.world.entity.ai.goal.GoalSelector.fasterentity$tickRunningGoals
+  0.30%         60 ms  net.minecraft.world.entity.Entity.fasterentity$getCachedBlockState
+            <- 100.0% �� net.minecraft.world.entity.Entity.handler$zze000$fasterentity$getOnPosCached
   0.30%         60 ms  net.minecraft.world.entity.LivingEntity.baseTick
             <- 1000.0% �� net.minecraft.world.entity.Mob.baseTick
   0.30%         60 ms  net.minecraft.world.phys.shapes.CollisionContext.of

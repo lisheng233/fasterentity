@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""48x48 stress test for FasterAI.
+"""48x48 stress test for FasterEntity.
 
 Scenario (see _test/arena_layout.py):
   - bedrock-only superflat world, structures disabled, no natural mob spawning
@@ -24,7 +24,7 @@ import time
 
 HOST = os.environ.get("RCON_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RCON_PORT", "25576"))
-PASS = os.environ.get("RCON_PASS", "fasterai")
+PASS = os.environ.get("RCON_PASS", "fasterentity")
 
 
 class Rcon:
@@ -146,14 +146,14 @@ def entity_count(rc, selector):
 
 
 def apply_mode(rc, mode):
-    rc.cmd("fasterai resetflags")
+    rc.cmd("fasterentity resetflags")
     if mode == "OFF":
-        rc.cmd("fasterai toggle async false")
-        rc.cmd("fasterai toggle goal false")
-        rc.cmd("fasterai toggle brain false")
-        rc.cmd("fasterai toggle los 1")
+        rc.cmd("fasterentity toggle async false")
+        rc.cmd("fasterentity toggle goal false")
+        rc.cmd("fasterentity toggle brain false")
+        rc.cmd("fasterentity toggle los 1")
     else:
-        rc.cmd("fasterai toggle los 1")  # already default 1; explicit for clarity
+        rc.cmd("fasterentity toggle los 1")  # already default 1; explicit for clarity
 
 
 def cleanup_entities(rc):
@@ -171,7 +171,7 @@ def run_trial(rc, label, mode, samples, interval, measured, out_lines):
     apply_mode(rc, mode)
     if not cleanup_entities(rc):
         print("  WARN: could not remove all old entities!", flush=True)
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
     rc.cmd("time set 18000")
 
     t0 = time.monotonic()
@@ -186,13 +186,13 @@ def run_trial(rc, label, mode, samples, interval, measured, out_lines):
         print(f"  ERROR: expected 1000 zombies + 50 villagers, got {nz} + {nv}", flush=True)
 
     # warm-up measured in game ticks (>=160 ticks so the 100-tick ring contains only post-spawn ticks)
-    first = parse_perf(rc.cmd("fasterai perf"))
+    first = parse_perf(rc.cmd("fasterentity perf"))
     start_tick = first["tick"] if first else 0
     warm_wall = time.monotonic()
     perf = first
     while True:
         time.sleep(1.0)
-        perf = parse_perf(rc.cmd("fasterai perf"))
+        perf = parse_perf(rc.cmd("fasterentity perf"))
         if perf and perf["tick"] - start_tick >= 160:
             break
         if time.monotonic() - warm_wall > 90.0:
@@ -200,7 +200,7 @@ def run_trial(rc, label, mode, samples, interval, measured, out_lines):
             break
     print(f"  warm-up done: {perf['tick'] - start_tick} ticks in {time.monotonic() - warm_wall:.1f}s", flush=True)
 
-    mid_status = parse_status(rc.cmd("fasterai status"))
+    mid_status = parse_status(rc.cmd("fasterentity status"))
     print(f"  mid status: flags=[{mid_status.get('flags')}] poolThreads={mid_status.get('poolThreads')} "
           f"active={mid_status.get('active')} queue={mid_status.get('queue')} inFlight={mid_status.get('inFlight')}", flush=True)
 
@@ -208,13 +208,13 @@ def run_trial(rc, label, mode, samples, interval, measured, out_lines):
     for i in range(samples):
         time.sleep(interval)
         ts = time.monotonic()
-        p = parse_perf(rc.cmd("fasterai perf"))
+        p = parse_perf(rc.cmd("fasterentity perf"))
         sample_list.append((ts, p))
         if p:
             print(f"    sample {i+1}: tick={p['tick']} avg={p['avg']:.2f} p50={p['p50']:.2f} "
                   f"p95={p['p95']:.2f} max={p['max']:.2f} ms", flush=True)
 
-    end_status = parse_status(rc.cmd("fasterai status"))
+    end_status = parse_status(rc.cmd("fasterentity status"))
     nz_end = entity_count(rc, "@e[type=zombie]")
     nv_end = entity_count(rc, "@e[type=villager]")
 
@@ -280,7 +280,7 @@ def main():
     for cmd in setup_cmds:
         resp = rc.cmd(cmd)
         print(f"> {cmd} -> {resp.strip()[:120]}")
-    st = parse_status(rc.cmd("fasterai status"))
+    st = parse_status(rc.cmd("fasterentity status"))
     print("initial status flags:", st.get("flags"), "configured=", st.get("configured"), "auto=", st.get("auto"))
 
     out_lines = [f"# 48x48 stress test — {time.strftime('%Y-%m-%d %H:%M:%S')}",

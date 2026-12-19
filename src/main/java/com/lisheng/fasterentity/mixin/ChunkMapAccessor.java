@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ChunkMapAccessor {
 
     @Accessor("entityMap")
-    Int2ObjectMap<Object> fasterai$entityMap();
+    Int2ObjectMap<Object> fasterentity$entityMap();
 
     @Accessor("level")
-    ServerLevel fasterai$level();
+    ServerLevel fasterentity$level();
 }

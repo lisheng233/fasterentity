@@ -2,7 +2,7 @@
 
 ## 统计定位
 
-临时统计（`-Dfasterai.bcStats=true`，1000 僵尸 + 50 抗性 V 村民，48×48 围场，15 s 约 3500 万非角格子 / 225 万次 `computeNext` 调用；统计代码测完后已移除）：
+临时统计（`-Dfasterentity.bcStats=true`，1000 僵尸 + 50 抗性 V 村民，48×48 围场，15 s 约 3500 万非角格子 / 225 万次 `computeNext` 调用；统计代码测完后已移除）：
 
 | 分支 | 次数 | 占非角格子 |
 | --- | ---: | ---: |
@@ -20,7 +20,7 @@
 
 ## 变更
 
-- `LevelChunkSectionMixin`：新增 `fasterai$hasMovingPiston()` 调色板缓存（`maybeHas(state -> state.is(Blocks.MOVING_PISTON))`，`setBlockState` / 网络 `read` 时失效），并通过 `LevelChunkSectionFluidDuck` 暴露。
+- `LevelChunkSectionMixin`：新增 `fasterentity$hasMovingPiston()` 调色板缓存（`maybeHas(state -> state.is(Blocks.MOVING_PISTON))`，`setBlockState` / 网络 `read` 时失效），并通过 `LevelChunkSectionFluidDuck` 暴露。
 - `BlockCollisionsMixin`：
   - 当前 `LevelChunkSection` 不含 `MOVING_PISTON` 时，type2 格子直接跳过，不再调用 `getBlockState` / 空气检查（generic 非 `LevelChunk` getter 走原逻辑）。
   - `pos.set(x,y,z)` 推迟到 type1/type2/`onlySuffocatingBlocks` 快速拒绝之后，只为真正调用 `isSuffocating` / `getCollisionShape` / `resultProvider` 的方块更新位置。
@@ -44,7 +44,7 @@
 
 - 相对第 11 轮 run1：**−135 ms（−20% wall，active 占比 −2.86 pp）**；相对 run2 740 ms 为 −28%。
 - 另一次独立复测在宿主较慢时（perf ~22 ms/tick）测得 600 ms，宿主负载影响绝对值，仅作参考。
-- 优化后当前主要自热点（第 12 轮 profile）：`EntitySection.fasterai$tryQueryIndexed` 390 ms（1.95% wall）、`PalettedContainer.copy` 245 ms（1.23%，PathSnapshot）、`BlockStateBase.getCollisionShape` 210 ms（1.05%，主要来自 ClipContext，约 21% 来自 computeNext）、`Unsafe.allocateInstance` 160 ms（0.80%）、`VoxelShape.get` 155 ms（0.78%）。
+- 优化后当前主要自热点（第 12 轮 profile）：`EntitySection.fasterentity$tryQueryIndexed` 390 ms（1.95% wall）、`PalettedContainer.copy` 245 ms（1.23%，PathSnapshot）、`BlockStateBase.getCollisionShape` 210 ms（1.05%，主要来自 ClipContext，约 21% 来自 computeNext）、`Unsafe.allocateInstance` 160 ms（0.80%）、`VoxelShape.get` 155 ms（0.78%）。
 
 ## 产物
 

@@ -86,11 +86,11 @@ public final class PathSnapshot implements BlockGetter, CollisionGetter {
     public static PathSnapshot capture(PathNavigationRegion region, net.minecraft.world.level.Level level,
                                        int maxSections, CollisionContext collisionContext) {
         PathNavigationRegionAccessor accessor = (PathNavigationRegionAccessor) (Object) region;
-        ChunkAccess[][] chunks = accessor.fasterai$chunks();
+        ChunkAccess[][] chunks = accessor.fasterentity$chunks();
         int chunkCountX = chunks.length;
         int chunkCountZ = chunkCountX == 0 ? 0 : chunks[0].length;
-        int centerChunkX = accessor.fasterai$centerChunkX();
-        int centerChunkZ = accessor.fasterai$centerChunkZ();
+        int centerChunkX = accessor.fasterentity$centerChunkX();
+        int centerChunkZ = accessor.fasterentity$centerChunkZ();
 
         int minSection = level.getMinSection();
         int sectionCount = level.getSectionsCount();

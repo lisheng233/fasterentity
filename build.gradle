@@ -31,7 +31,7 @@ minecraft {
                 property 'mixin.debug.export', 'true'
             }
             mods {
-                fasterai {
+                fasterentity {
                     source sourceSets.main
                 }
             }
@@ -50,7 +50,7 @@ minecraft {
                 property 'mixin.debug.export', 'true'
             }
             mods {
-                fasterai {
+                fasterentity {
                     source sourceSets.main
                 }
             }

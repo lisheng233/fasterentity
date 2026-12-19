@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live toggle A/B in one ongoing huizai sect fight (same world/entities, alternating FasterAI ON/OFF).
+"""Live toggle A/B in one ongoing huizai sect fight (same world/entities, alternating FasterEntity ON/OFF).
 
 Restores base world once, starts server, summons horde, warms 160 ticks, then alternates modes
 every phase (1 s settle + 4 samples x 2.5 s) in ABBA-ish order so fight evolution is shared.
@@ -21,13 +21,13 @@ OUT_JSONL = TEST / "hy_live_toggle_results.jsonl"
 
 def phase(rc, label, on, samples=4, interval=2.5, settle=1.0):
     hpt.apply_mode(rc, on)
-    rc.cmd("fasterai stats reset")
+    rc.cmd("fasterentity stats reset")
     time.sleep(settle)
     out = []
     for i in range(samples):
         time.sleep(interval)
         ts = time.monotonic()
-        p = hpt.parse_perf(rc.cmd("fasterai perf"))
+        p = hpt.parse_perf(rc.cmd("fasterentity perf"))
         out.append((ts, p))
         if p:
             print(f"    {label} s{i+1}: tick={p['tick']} avg={p['avg']:.2f} p50={p['p50']:.2f} "
@@ -43,8 +43,8 @@ def phase(rc, label, on, samples=4, interval=2.5, settle=1.0):
     counts = {"xiesui": hpt.count(rc, "yvanchuhuizai:xiesui"), "huiwang": hpt.count(rc, "yvanchuhuizai:huiwang"),
               "node": hpt.count(rc, "yvanchuhuizai:huizai_node"),
               "cultivator": hpt.count(rc, "diguoshidai:zhengdao_xiushi")}
-    st = hpt.parse_status(rc.cmd("fasterai status"))
-    rec = {"label": label, "fasterai_on": on, "avg": round(avg, 2), "p50": round(p50, 2),
+    st = hpt.parse_status(rc.cmd("fasterentity status"))
+    rec = {"label": label, "fasterentity_on": on, "avg": round(avg, 2), "p50": round(p50, 2),
            "p95": round(p95, 2), "max": round(mx, 2), "real_tps": round(tps, 2), "counts": counts,
            "flags": st.get("flags"), "submitted": st.get("submitted"),
            "samples": [{"t": round(t, 2), **p} for t, p in valid]}
@@ -76,7 +76,7 @@ def main():
         proc.kill(); log_f.close(); raise SystemExit("startup failed")
     try:
         hpt.apply_mode(rc, True)
-        rc.cmd("fasterai stats reset")
+        rc.cmd("fasterentity stats reset")
         rc.cmd("time set 18000"); rc.cmd("weather clear")
         # 创意观察者站在院中：被邪祟/大阵忽略，但让 yvanchupatch 的按距离 AI 降频按“玩家在场”生效
         rc.cmd("efp spawn observer 0 -60 40")
@@ -84,12 +84,12 @@ def main():
         print("observer:", rc.cmd("efp info observer").strip().replace("\n", " | ")[:180], flush=True)
         print("summon:", rc.cmd("function hy:summon_horde").strip()[:80], flush=True)
         time.sleep(0.8)
-        first = hpt.parse_perf(rc.cmd("fasterai perf"))
+        first = hpt.parse_perf(rc.cmd("fasterentity perf"))
         start_tick = first["tick"] if first else 0
         t0 = time.monotonic()
         while True:
             time.sleep(1.0)
-            perf = hpt.parse_perf(rc.cmd("fasterai perf"))
+            perf = hpt.parse_perf(rc.cmd("fasterentity perf"))
             if perf and perf["tick"] - start_tick >= 160:
                 break
             if time.monotonic() - t0 > 60:
@@ -100,8 +100,8 @@ def main():
                ("ON_3", True), ("OFF_3", False)]
         for label, on in seq:
             recs.append(phase(rc, label, on))
-        ons = [r for r in recs if r["fasterai_on"] and r["submitted"] is not None]
-        offs = [r for r in recs if not r["fasterai_on"]]
+        ons = [r for r in recs if r["fasterentity_on"] and r["submitted"] is not None]
+        offs = [r for r in recs if not r["fasterentity_on"]]
         on_avg = sum(r["avg"] for r in ons) / len(ons)
         off_avg = sum(r["avg"] for r in offs) / len(offs)
         on_p95 = sum(r["p95"] for r in ons) / len(ons)

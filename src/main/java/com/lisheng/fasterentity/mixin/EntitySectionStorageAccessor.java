@@ -13,5 +13,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface EntitySectionStorageAccessor {
 
     @Accessor("sections")
-    Long2ObjectMap<EntitySection<?>> fasterai$sections();
+    Long2ObjectMap<EntitySection<?>> fasterentity$sections();
 }
