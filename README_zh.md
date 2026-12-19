@@ -110,7 +110,7 @@
   - 每个 16³ 区块段内部划分为 8×8×8 个 2 格见方的子格，四周各加 1 格 padding 以覆盖普通实体碰撞箱跨出属主区块段边界的情况，共 10×10×10 = 1000 个桶（6×4 bit 打包局部子格范围）；桶数组只在区块段实体数首次超过 8（索引真正启用）时才分配，稀疏区块段不额外占内存，仅非空子格创建小 `ArrayList`；
   - 实体加入/移出区块段时挂在 `EntitySection.add/remove`，同段移动/尺寸变化通过 `Entity.setBoundingBox` 的 TAIL 通知更新（打包的局部子格范围不变时直接返回，零桶操作）；碰撞箱超出 padding 的超大实体（如末影龙）进入独立的 `oversized` 列表每次查询按顺序检查；
   - 区块段缓存 3 个 padding 基准坐标与按 2 格对齐的局部 cell 索引；桶 / oversized 列表直接存 `EntityBroadphaseState`（带 `entity` 反向引用与当前 `box` 引用），查询时不再对每个候选做接口转换、取状态与 null 检查，候选 AABB 过滤直接读 `state.box`；
-  - 小范围查询（实体碰撞/挤压/小范围 AABB，覆盖子格数 ≤32）只扫描相关子格：用状态上的查询时间戳去重（跨多子格实体只收集一次），按 `order` 用混合排序（n ≤ 17 插入排序，更大用三数取中快排）还原 `allInstances` / `byClass` 的原始顺序，再按原顺序调用 consumer（提前 `shouldAbort` 语义不变）；暂存 `BroadphaseScratch` 按区块段复用，省去每查询 ThreadLocal 查找；
+  - 小范围查询（实体碰撞/挤压/小范围 AABB，覆盖子格数 ≤32）只扫描相关子格：用状态上的查询时间戳去重（跨多子格实体只收集一次），按 `order` 用混合排序（n ≤ 17 插入排序，更大用三数取中快排）还原 `allInstances` / `byClass` 的原始顺序，再按原顺序调用 consumer（提前 `shouldAbort` 语义不变）；暂存 `BroadphaseScratch` 按区块段复用，省去每查询 ThreadLocal 查找；第 13 轮把查询 AABB 的 6 个边界提升为局部变量并内联严格 `<` / `>` 相交判定（每个候选少读 6 次 `box` 字段），早退条件用维护的 `foreignAccessCount` 替代每查询 `storage.size()` 虚调用，`oversized` 列表内实体唯一且不与桶重叠，不再写/查去重时间戳；
   - 大范围查询（如 32×32 的 `NearestLivingEntitySensor`）或空段/实体很少的段（先判 `indexedCount <= 8`，避免读 volatile 开关与 `storage.size()`）直接回退原始列表顺序遍历，避免去重与排序开销；
   - 每个区块段维护 `indexedCount`，与 `storage.size()` 不一致时（例如存在非 `Entity` 的 `EntityAccess` 或直接构造的 `EntitySection`）自动回退原始列表遍历，保证不会漏查；诊断属性 `-Dfasterai.bpVerify=true` 会在每次宽相查询时与原始列表结果逐一比对并记录不一致次数（第 10 轮 1000 僵尸压测 180 万+ 次查询 0 不一致；第 8 轮 160 万+ 次、历史 280 万次均 0 不一致）。
 - **`EntitySectionStorage` 直接坐标查表 + 大范围查询优化**（`EntitySectionStorageMixin` + `EntitySectionStorageAccessor`，`ai.fastEntityLookup`）：原版 `forEachAccessibleNonEmptySection` 对 AABB 覆盖的每个 x 列构造 `LongAVLTreeSet.subSet(...).iterator()` 并扫描该列所有区块段再做 y/z 过滤；实体碰撞/挤压每 tick 调用上千次。小范围查询直接按坐标多层循环查 `sections` 哈希表，只访问 AABB 范围内的区块段；只覆盖单个区块段的 AABB 直接一次 `sections.get(SectionPos.asLong(x,y,z))`，`sections` 为空时直接返回。遍历顺序与原版完全一致（x 有符号升序；同一 x 内按 sectionKey 升序，即 z、y 位模式升序）。大范围查询（例如模组用整个维度 ±3e7 的包围盒扫描实体）改为遍历已加载区块段并按 sectionKey 排序后访问，复杂度与已加载段数相关（避免坐标立方循环卡死与原版逐列 `subSet` 的百毫秒级尖峰；见 5.14 节）。
@@ -581,6 +581,20 @@
   - 另一次独立复测在宿主较慢时（perf ~22 ms/tick）测得 600 ms，绝对值受宿主影响，仅作参考。
   - 优化后当前主要自热点：`EntitySection.fasterai$tryQueryIndexed` 390 ms（1.95% wall）、`PalettedContainer.copy` 245 ms（1.23%，PathSnapshot）、`BlockStateBase.getCollisionShape` 210 ms（1.05%，主要来自 ClipContext，约 21% 来自 computeNext）、`Unsafe.allocateInstance` 160 ms（0.80%）、`VoxelShape.get` 155 ms（0.78%）。
 - **产物**：`_test/round12_result.md`、`_test/round12_arena_ON.sparkprofile`、`_test/round12_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`。最终 jar 164526 字节（sha256 `11c7c8e5...af3044`）已同步到整合包 `mods/`。
+
+### 5.21 第 13 轮：tryQueryIndexed 相交判定与早退路径优化
+
+- **变更**：
+  - 查询 AABB 的 6 个 `double` 边界在进入扫描循环前提升到局部变量（`qMinX/qMinY/qMinZ/qMaxX/qMaxY/qMaxZ`），同时复用于 `Mth.floor` 子格范围计算与每个候选的相交判定；候选循环内直接比较 `state.box` 的 6 个字段（与 `AABB.intersects` 完全相同的严格 `<` / `>` 语义），避免每个候选重复从 `box` 读取 6 个边界。
+  - 早退条件中的 `indexedCount != storage.size()` 改为维护 `fasterai$foreignAccessCount`（`add/remove` TAIL 中对非 `Entity` 的 `EntityAccess` 计数），每个带索引查询少一次 `storage.size()` 虚调用；`foreignAccessCount != 0` 时保持原列表遍历回退。
+  - `oversized` 列表内每个实体只出现一次且不与普通桶重叠，扫描时不再写/查去重时间戳。
+  - 试探过「桶按 order 有序插入 + 单格子查询跳过排序」方案，但该场景单格子查询占比很低且增加更新成本，实测无收益，已回退（保留按需混合排序）。
+- **正确性**：`prod-test` 1000 僵尸 + 50 抗性 V 村民 + `-Dfasterai.bpVerify=true` 30 s：**1,800,000+ checks, mismatches=0**；`submitted=24136, path=23646, workerErrors=0`，存活稳定。脚本 `_test/round8_verify.py`。
+- **实测**（20 s spark，1000 僵尸 + 50 村民，16 线程全开，新世界；宿主负载与第 12 轮接近，perf 12~13 ms/tick）：
+  - 优化前（第 12 轮 `round12_arena_ON.sparkprofile`）：`EntitySection.fasterai$tryQueryIndexed` 自耗时 **390 ms**（1.95% wall / 6.43% active），服务器线程空闲 69.60%（活跃 6.07 s）。
+  - 优化后（`round13_arena_ON.sparkprofile`）：**265 ms**（1.33% wall / 5.02% active），**−125 ms（−32% wall，active 占比 −1.41 pp）**；服务器线程空闲 73.59%（活跃 5.28 s）；`submitted=16181, path=15986, workerErrors=0`，1000 僵尸 + 50 村民存活稳定。
+  - 优化后主要自热点：`BlockCollisions.computeNext` 425 ms（2.13% wall）、`tryQueryIndexed` 265 ms（1.33%）、`AsyncPathManager.onNavigationTickOrQuery` 195 ms（0.98%）、`BlockGetter.lambda$clip$2` 190 ms（0.95%）。
+- **产物**：`_test/round13_result.md`、`_test/round13_arena_ON.sparkprofile`、`_test/round13_arena_ON_analysis.txt`；脚本 `_test/round8_spark.py`、`_test/round8_verify.py`。最终 jar 164788 字节（sha256 `38e6f233...4ffdc3`）已同步到整合包 `mods/`。
 
 ---
 

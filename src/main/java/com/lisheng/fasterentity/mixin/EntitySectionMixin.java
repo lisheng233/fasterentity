@@ -64,6 +64,7 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
     @Unique private List<Object> fasterai$oversized;
     @Unique private long fasterai$nextOrder;
     @Unique private int fasterai$indexedCount;
+    @Unique private int fasterai$foreignAccessCount;
     @Unique private BroadphaseScratch fasterai$scratch;
 
     @Unique
@@ -290,13 +291,20 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
     private void fasterai$afterAdd(EntityAccess entity, CallbackInfo ci) {
         if (entity instanceof Entity e) {
             this.fasterai$indexAdd(e);
+        } else {
+            this.fasterai$foreignAccessCount++;
         }
     }
 
     @Inject(method = "remove(Lnet/minecraft/world/level/entity/EntityAccess;)Z", at = @At("TAIL"))
     private void fasterai$afterRemove(EntityAccess entity, CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && entity instanceof Entity e) {
+        if (!cir.getReturnValueZ()) {
+            return;
+        }
+        if (entity instanceof Entity e) {
             this.fasterai$indexRemoveEntity(e);
+        } else if (this.fasterai$foreignAccessCount > 0) {
+            this.fasterai$foreignAccessCount--;
         }
     }
 
@@ -325,18 +333,25 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         // 不再读取 volatile 开关或调用 storage.size() 虚方法。
         int indexedCount = this.fasterai$indexedCount;
         if (indexedCount <= 8 || !FeatureFlags.fastEntityBroadphase || !this.fasterai$bucketsBuilt
-            || this.fasterai$sectionKey == Long.MIN_VALUE || indexedCount != this.storage.size()) {
+            || this.fasterai$sectionKey == Long.MIN_VALUE || this.fasterai$foreignAccessCount != 0) {
             return false;
         }
+        // 把查询 AABB 的 6 个边界提升到局部变量：6 次 floor 与每个候选的相交判定都复用
+        double qMinX = box.minX;
+        double qMinY = box.minY;
+        double qMinZ = box.minZ;
+        double qMaxX = box.maxX;
+        double qMaxY = box.maxY;
+        double qMaxZ = box.maxZ;
         int baseX = this.fasterai$baseX;
         int baseY = this.fasterai$baseY;
         int baseZ = this.fasterai$baseZ;
-        int lx0 = Math.max(0, (Mth.floor(box.minX) >> EntityBroadphase.CELL_SHIFT) - baseX);
-        int lx1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxX) >> EntityBroadphase.CELL_SHIFT) - baseX);
-        int ly0 = Math.max(0, (Mth.floor(box.minY) >> EntityBroadphase.CELL_SHIFT) - baseY);
-        int ly1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxY) >> EntityBroadphase.CELL_SHIFT) - baseY);
-        int lz0 = Math.max(0, (Mth.floor(box.minZ) >> EntityBroadphase.CELL_SHIFT) - baseZ);
-        int lz1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(box.maxZ) >> EntityBroadphase.CELL_SHIFT) - baseZ);
+        int lx0 = Math.max(0, (Mth.floor(qMinX) >> EntityBroadphase.CELL_SHIFT) - baseX);
+        int lx1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(qMaxX) >> EntityBroadphase.CELL_SHIFT) - baseX);
+        int ly0 = Math.max(0, (Mth.floor(qMinY) >> EntityBroadphase.CELL_SHIFT) - baseY);
+        int ly1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(qMaxY) >> EntityBroadphase.CELL_SHIFT) - baseY);
+        int lz0 = Math.max(0, (Mth.floor(qMinZ) >> EntityBroadphase.CELL_SHIFT) - baseZ);
+        int lz1 = Math.min(EntityBroadphase.GRID - 1, (Mth.floor(qMaxZ) >> EntityBroadphase.CELL_SHIFT) - baseZ);
         boolean scanBuckets = lx0 <= lx1 && ly0 <= ly1 && lz0 <= lz1;
         int scanned = scanBuckets ? (lx1 - lx0 + 1) * (ly1 - ly0 + 1) * (lz1 - lz0 + 1) : 0;
         if (scanned > EntityBroadphase.QUERY_CELL_LIMIT) {
@@ -372,11 +387,13 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
                                         continue;
                                     }
                                     state.stamp = stamp;
-                                    if (!state.box.intersects(box)) {
+                                    AABB sb = state.box;
+                                    if (!(sb.minX < qMaxX && sb.maxX > qMinX
+                                        && sb.minY < qMaxY && sb.maxY > qMinY
+                                        && sb.minZ < qMaxZ && sb.maxZ > qMinZ)) {
                                         continue;
                                     }
-                                    Entity e = state.entity;
-                                    Object cast = this.fasterai$filterCandidate(e, typeTest, baseClass, classTest);
+                                    Object cast = this.fasterai$filterCandidate(state.entity, typeTest, baseClass, classTest);
                                     if (cast == null) {
                                         continue;
                                     }
@@ -392,19 +409,18 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
                     }
                 }
             }
+            // oversized 列表内每个实体只出现一次、且不与桶重叠，无需去重时间戳
             List<Object> oversized = this.fasterai$oversized;
             if (oversized != null) {
                 for (int i = 0, size = oversized.size(); i < size; i++) {
                     EntityBroadphaseState state = (EntityBroadphaseState) oversized.get(i);
-                    if (state.stamp == stamp) {
+                    AABB sb = state.box;
+                    if (!(sb.minX < qMaxX && sb.maxX > qMinX
+                        && sb.minY < qMaxY && sb.maxY > qMinY
+                        && sb.minZ < qMaxZ && sb.maxZ > qMinZ)) {
                         continue;
                     }
-                    state.stamp = stamp;
-                    if (!state.box.intersects(box)) {
-                        continue;
-                    }
-                    Entity e = state.entity;
-                    Object cast = this.fasterai$filterCandidate(e, typeTest, baseClass, classTest);
+                    Object cast = this.fasterai$filterCandidate(state.entity, typeTest, baseClass, classTest);
                     if (cast == null) {
                         continue;
                     }
