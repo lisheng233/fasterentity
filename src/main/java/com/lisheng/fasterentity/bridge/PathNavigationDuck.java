@@ -49,8 +49,11 @@ public interface PathNavigationDuck {
 
     void fasterentity$setAutoApplyNext(boolean value);
 
-    /** MoveToTargetSink 等 Brain 行为专用：允许本次 createPath 为 Brain 生物提交异步请求。 */
-    void fasterentity$setBrainAsyncNext(boolean value);
+    /** MoveToTargetSink / AcquirePoi / YieldJobSite 等已适配 Brain 行为专用：允许本次 createPath 走异步并标记请求归属。 */
+    void fasterentity$markBrainAsync(Object owner);
+
+    /** 当前挂起请求是否由指定 Brain 行为持有（避免多个行为共享同一导航时互相取走/取消请求）。 */
+    boolean fasterentity$isPendingOwnedBy(Object owner);
 
     /** 取消并清空当前挂起请求（用于 stop / 显式设置路径）。 */
     void fasterentity$cancelPending();

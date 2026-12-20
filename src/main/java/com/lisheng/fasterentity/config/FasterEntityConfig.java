@@ -30,6 +30,7 @@ public final class FasterEntityConfig {
 
     private static final ForgeConfigSpec.BooleanValue ASYNC_PATHFINDING;
     private static final ForgeConfigSpec.BooleanValue ASYNC_BRAIN_MOVE_TO;
+    private static final ForgeConfigSpec.BooleanValue ASYNC_BRAIN_BEHAVIORS;
     private static final ForgeConfigSpec.IntValue ASYNC_THREADS;
     private static final ForgeConfigSpec.IntValue ASYNC_MAX_RADIUS;
     private static final ForgeConfigSpec.IntValue ASYNC_MAX_STALE_TICKS;
@@ -156,10 +157,11 @@ public final class FasterEntityConfig {
         b.push("asyncPathfinding");
         ASYNC_PATHFINDING = b
             .comment(
-                "异步寻路总开关。仅接管：主线程、服务端、原版 WalkNodeEvaluator / FlyNodeEvaluator + PathFinder、",
-                "未适配的 Brain 行为（brainMoveTo 开启时 MoveToTargetSink 走异步等待协议，其它 Brain 行为回退同步）、",
+                "异步寻路总开关。仅接管：主线程、服务端、原版 WalkNodeEvaluator / FlyNodeEvaluator / SwimNodeEvaluator /",
+                "AmphibiousNodeEvaluator + PathFinder、已适配的 Brain 行为（MoveToTargetSink、AcquirePoi、YieldJobSite），",
                 "世界边界安全距离内、搜索半径不超过 maxRadius、快照区块段数不超过 maxSnapshotSections 的请求。",
-                "其余情况一律原版同步寻路；单次请求失败（无路可走）返回 null，与原版一致。",
+                "其它 Brain 行为（VillagerMakeLove / PrepareRamNearestTarget / LongJumpToRandomPos 等需要同步结果的）与",
+                "模组自定义寻路器一律回退原版同步寻路；单次请求失败（无路可走）返回 null，与原版一致。",
                 "注意：调用方第一次调用 createPath 会得到 null，结果在后续 tick 到达；",
                 "moveTo/recomputePath 发起的请求完成后会自动应用到导航，直接 createPath 的调用方需重试（原版目标选择器通常会重试）。"
             )
@@ -168,12 +170,20 @@ public final class FasterEntityConfig {
             .comment(
                 "是否允许 Brain 生物（村民 / 猪灵等）的 MoveToTargetSink 行为走异步寻路。",
                 "MoveToTargetSink 对 createPath 返回 null 会擦除 WALK_TARGET；这里改为等待异步结果（保留 WALK_TARGET，",
-                "完成后再按原版启动行为），其它 Brain 行为仍回退原版同步寻路。关闭后 Brain 生物全部走原版同步寻路。"
+                "完成后再按原版启动行为）。关闭后仅 MoveToTargetSink 回到原版同步实现（其它已适配行为由 brainBehaviors 控制）。"
             )
             .define("brainMoveTo", true);
+        ASYNC_BRAIN_BEHAVIORS = b
+            .comment(
+                "是否允许其它已适配的 Brain 行为走异步寻路（目前：AcquirePoi 认领 POI、YieldJobSite 让出职业点）。",
+                "这些行为用自定义等待协议在后续 tick 取回结果，不改变原版触发条件与记忆操作；",
+                "其它直接调用 createPath 且需要同步结果的 Brain 行为（VillagerMakeLove / PrepareRamNearestTarget /",
+                "LongJumpToRandomPos）以及未适配的模组行为仍回退原版同步寻路。关闭后这些行为回到原版同步实现。"
+            )
+            .define("brainBehaviors", true);
         ASYNC_THREADS = b
             .comment(
-                "寻路工作线程数。0 = 自动：clamp(可用核心数 / 2, 1, 4)。范围 0..32。",
+                "寻路工作线程数。0 = 自动：clamp(可用核心数 / 2, 1, 16)。范围 0..32。",
                 "修改后需重启或触发配置重载才会重建线程池；游戏内 /fasterentity toggle 仅临时切换运行期开关，不写回配置文件。"
             )
             .defineInRange("threads", 0, 0, 32);
@@ -277,6 +287,10 @@ public final class FasterEntityConfig {
 
     public static boolean asyncBrainMoveTo() {
         return !SPEC.isLoaded() || ASYNC_BRAIN_MOVE_TO.get();
+    }
+
+    public static boolean asyncBrainBehaviors() {
+        return !SPEC.isLoaded() || ASYNC_BRAIN_BEHAVIORS.get();
     }
 
     public static int asyncThreads() {

@@ -61,7 +61,7 @@ public abstract class MoveToTargetSinkMixin {
         PathNavigationDuck navDuck = (PathNavigationDuck) (Object) navigation;
         if (!FeatureFlags.asyncBrainMoveTo || !FeatureFlags.asyncPathfinding) {
             this.fasterentity$waiting = false;
-            if (navDuck.fasterentity$getPending() != null) {
+            if (navDuck.fasterentity$isPendingOwnedBy(this)) {
                 navDuck.fasterentity$cancelPending();
             }
             return; // 原版逻辑
@@ -86,7 +86,7 @@ public abstract class MoveToTargetSinkMixin {
         }
         if (this.fasterentity$waiting) {
             this.fasterentity$waiting = false;
-            if (navDuck.fasterentity$getPending() != null) {
+            if (navDuck.fasterentity$isPendingOwnedBy(this)) {
                 navDuck.fasterentity$cancelPending();
             }
         }
@@ -113,12 +113,12 @@ public abstract class MoveToTargetSinkMixin {
         PathNavigation navigation = mob.getNavigation();
         PathNavigationDuck navDuck = (PathNavigationDuck) (Object) navigation;
 
-        navDuck.fasterentity$setBrainAsyncNext(true);
+        navDuck.fasterentity$markBrainAsync(this);
         Path computed = navigation.createPath(targetPos, 0);
         this.path = computed;
         this.speedModifier = walkTarget.getSpeedModifier();
         Brain<?> brain = mob.getBrain();
-        if (computed == null && navDuck.fasterentity$getPending() != null) {
+        if (computed == null && navDuck.fasterentity$isPendingOwnedBy(this)) {
             this.fasterentity$waiting = true;
             return false;
         }
@@ -138,10 +138,10 @@ public abstract class MoveToTargetSinkMixin {
             Vec3 randomPos = DefaultRandomPos.getPosTowards((PathfinderMob) mob, 10, 7,
                 Vec3.atBottomCenterOf(targetPos), (double) ((float) Math.PI / 2F));
             if (randomPos != null) {
-                navDuck.fasterentity$setBrainAsyncNext(true);
+                navDuck.fasterentity$markBrainAsync(this);
                 computed = navigation.createPath(randomPos.x, randomPos.y, randomPos.z, 0);
                 this.path = computed;
-                if (computed == null && navDuck.fasterentity$getPending() != null) {
+                if (computed == null && navDuck.fasterentity$isPendingOwnedBy(this)) {
                     this.fasterentity$waiting = true;
                     return false;
                 }

@@ -18,6 +18,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.FlyNodeEvaluator;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
@@ -60,7 +61,7 @@ public final class AiBench {
         PathNavigation nav = mob.getNavigation();
         PathNavigationDuck duck = (PathNavigationDuck) (Object) nav;
         PathFinder vanillaFinder = duck.fasterentity$getPathFinder();
-        WalkNodeEvaluator vanillaEvaluator = (WalkNodeEvaluator) duck.fasterentity$getNodeEvaluator();
+        NodeEvaluator vanillaEvaluator = duck.fasterentity$getNodeEvaluator();
         int maxVisitedNodes = ((PathFinderAccessor) vanillaFinder).fasterentity$maxVisitedNodes();
 
         BlockPos center = mob.blockPosition();
@@ -169,7 +170,7 @@ public final class AiBench {
         out.add("=== FasterEntity 寻路基准（同快照 A/B）===");
         out.add("生物: " + mob.getType().toShortString() + " @ " + center.getX() + "," + center.getY() + "," + center.getZ()
             + " | 目标数=" + targets.size() + " | 迭代=" + iters + " | maxVisitedNodes=" + maxVisitedNodes);
-        out.add(String.format(Locale.ROOT, "原版 PathFinder+%s : %.2f us/次", profile.flying ? "FlyNodeEvaluator" : "WalkNodeEvaluator", vanillaMicros));
+        out.add(String.format(Locale.ROOT, "原版 PathFinder+%s : %.2f us/次", profile.kind.evaluatorName(), vanillaMicros));
         out.add(String.format(Locale.ROOT, "FasterEntity FastPathFinder+Snapshot : %.2f us/次", fastMicros));
         out.add(String.format(Locale.ROOT, "纯计算加速比: %.2fx | 快照捕获(主线程): %.1f us/次 (%d 个区块段)",
             speedup, snapshotMicros, snapshot.copiedSections()));
@@ -213,9 +214,12 @@ public final class AiBench {
             return false;
         }
         PathNavigationDuck duck = (PathNavigationDuck) (Object) nav;
+        Class<?> evaluatorClass = nav.getNodeEvaluator() == null ? null : nav.getNodeEvaluator().getClass();
         if (duck.fasterentity$getPathFinder().getClass() != PathFinder.class
-            || (nav.getNodeEvaluator().getClass() != WalkNodeEvaluator.class
-                && nav.getNodeEvaluator().getClass() != FlyNodeEvaluator.class)) {
+            || (evaluatorClass != WalkNodeEvaluator.class
+                && evaluatorClass != FlyNodeEvaluator.class
+                && evaluatorClass != net.minecraft.world.level.pathfinder.SwimNodeEvaluator.class
+                && evaluatorClass != net.minecraft.world.level.pathfinder.AmphibiousNodeEvaluator.class)) {
             return false;
         }
         Brain<?> brain = mob.getBrain();

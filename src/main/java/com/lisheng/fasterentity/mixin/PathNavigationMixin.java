@@ -49,6 +49,7 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     @Unique @Nullable private AsyncPathRequest fasterentity$pending;
     /** bit0 = autoApplyNext, bit1 = brainAsyncNext（合并成一个 int，isDone/tick 热路径一次清零）。 */
     @Unique private int fasterentity$navFlags;
+    @Unique @Nullable private Object fasterentity$brainOwner;
 
     @Shadow
     protected abstract boolean canUpdatePath();
@@ -165,12 +166,15 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     }
 
     @Override
-    public void fasterentity$setBrainAsyncNext(boolean value) {
-        if (value) {
-            this.fasterentity$navFlags |= 2;
-        } else {
-            this.fasterentity$navFlags &= ~2;
-        }
+    public void fasterentity$markBrainAsync(Object owner) {
+        this.fasterentity$navFlags |= 2;
+        this.fasterentity$brainOwner = owner;
+    }
+
+    @Override
+    public boolean fasterentity$isPendingOwnedBy(Object owner) {
+        AsyncPathRequest pending = this.fasterentity$pending;
+        return pending != null && pending.requester() == owner;
     }
 
     @Override
@@ -190,8 +194,10 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
         this.fasterentity$navFlags = 0;
         boolean autoApply = (flags & 1) != 0;
         boolean brainAsync = (flags & 2) != 0;
+        Object brainOwner = brainAsync ? this.fasterentity$brainOwner : null;
+        this.fasterentity$brainOwner = null;
         Path result = AsyncPathManager.tryCreatePath((PathNavigation) (Object) this, targets, radius, above,
-            reachRange, followRange, this.maxVisitedNodesMultiplier, autoApply, brainAsync);
+            reachRange, followRange, this.maxVisitedNodesMultiplier, autoApply, brainAsync, brainOwner);
         if (result != AsyncPathManager.NOT_HANDLED) {
             cir.setReturnValue(result);
         }
@@ -224,6 +230,7 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     private void fasterentity$beforeTick(CallbackInfo ci) {
         // 清理任何未被 createPath 消费的残留标记（例如子类重写了 createPath 未调用 super）
         this.fasterentity$navFlags = 0;
+        this.fasterentity$brainOwner = null;
         if (this.fasterentity$pending != null) {
             AsyncPathManager.onNavigationTickOrQuery((PathNavigation) (Object) this);
         }
@@ -234,6 +241,7 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
         // FlyingPathNavigation 重写了 tick() 且不调用 super.tick()，靠这里的 isDone() 应用结果并清理残留标记；
         // 绝大多数调用没有挂起请求：内联判空后直接返回，避免进入 AsyncPathManager 的虚调用与接口转换。
         this.fasterentity$navFlags = 0;
+        this.fasterentity$brainOwner = null;
         if (this.fasterentity$pending != null) {
             AsyncPathManager.onNavigationTickOrQuery((PathNavigation) (Object) this);
         }
@@ -249,6 +257,7 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
     @Inject(method = "stop()V", at = @At("HEAD"))
     private void fasterentity$beforeStop(CallbackInfo ci) {
         this.fasterentity$navFlags = 0;
+        this.fasterentity$brainOwner = null;
         if (this.fasterentity$pending != null) {
             AsyncPathManager.cancelPending((PathNavigation) (Object) this);
         }

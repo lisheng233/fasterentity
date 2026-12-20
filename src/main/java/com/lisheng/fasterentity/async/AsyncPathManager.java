@@ -14,10 +14,13 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.pathfinder.AmphibiousNodeEvaluator;
 import net.minecraft.world.level.pathfinder.FlyNodeEvaluator;
 import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.level.pathfinder.SwimNodeEvaluator;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,7 +61,7 @@ public final class AsyncPathManager {
     @Nullable
     public static Path tryCreatePath(PathNavigation navigation, Set<BlockPos> targets, int radius, boolean above,
                                      int reachRange, float followRange, float maxVisitedMultiplier, boolean autoApply,
-                                     boolean brainAsync) {
+                                     boolean brainAsync, @Nullable Object brainOwner) {
         if (!FeatureFlags.asyncPathfinding) {
             return NOT_HANDLED;
         }
@@ -92,8 +95,14 @@ public final class AsyncPathManager {
         if (pending != null) {
             if (pending.cancelled) {
                 duck.fasterentity$setPending(null);
-            } else if (brainAsync) {
-                // Brain MoveToTargetSink：静态目标、非自动应用；只接受完全相同目标的已完成结果，
+            } else if (pending.requester != null || brainAsync) {
+                if (pending.requester != brainOwner) {
+                    // 挂起请求属于其它已适配 Brain 行为（或对方是普通请求）：不抢占、不取消，本次回退同步，
+                    // 避免多个行为共享同一导航时互相覆盖挂起请求。
+                    PathStats.fallbackBrainBusy.incrementAndGet();
+                    return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+                }
+                // 同一 Brain 行为：静态目标、非自动应用；只接受完全相同目标的已完成结果，
                 // 目标或形状变化立即替换请求，避免把旧目标的路径用到新目标上
                 if (!pending.sameShape(reachRange, above, followRange, maxVisitedMultiplier)
                     || !pending.targetsExactly(targetsCopy)) {
@@ -185,21 +194,23 @@ public final class AsyncPathManager {
         }
 
         PathFinder pathFinder = duck.fasterentity$getPathFinder();
-        net.minecraft.world.level.pathfinder.NodeEvaluator rawEvaluator = duck.fasterentity$getNodeEvaluator();
-        WalkNodeEvaluator nodeEvaluator;
+        NodeEvaluator nodeEvaluator = duck.fasterentity$getNodeEvaluator();
+        Class<?> evaluatorClass = nodeEvaluator == null ? null : nodeEvaluator.getClass();
         if (pathFinder.getClass() != PathFinder.class
-            || rawEvaluator == null
-            || (rawEvaluator.getClass() != WalkNodeEvaluator.class
-                && rawEvaluator.getClass() != FlyNodeEvaluator.class)) {
+            || (evaluatorClass != WalkNodeEvaluator.class
+                && evaluatorClass != FlyNodeEvaluator.class
+                && evaluatorClass != SwimNodeEvaluator.class
+                && evaluatorClass != AmphibiousNodeEvaluator.class)) {
             PathStats.fallbackNonVanilla.incrementAndGet();
             return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
-        nodeEvaluator = (WalkNodeEvaluator) rawEvaluator;
 
         Brain<?> brain = mob.getBrain();
         if (brain != null && ((BrainDuck) (Object) brain).fasterentity$hasAiBehaviorTable() && !brainAsync) {
-            // 大脑生物默认走原版同步：其它 Brain 行为在 createPath 返回 null 时可能直接清目标；
-            // 仅 MoveToTargetSink（brainAsync=true）已通过等待机制适配异步。
+            // 未适配的 Brain 行为（或未标记 brainOwner 的调用）走原版同步：
+            // 已适配的 MoveToTargetSink / AcquirePoi / YieldJobSite 会通过 markBrainAsync(owner) 走异步等待协议；
+            // 其它直接调用 createPath 的 Brain 行为（VillagerMakeLove / PrepareRamNearestTarget / LongJumpToRandomPos）
+            // 需要同步结果或对 null 有特殊处理，继续回退原版同步寻路。
             PathStats.fallbackBrainMob.incrementAndGet();
             return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
@@ -246,7 +257,7 @@ public final class AsyncPathManager {
         }
         PathStats.snapshotSections.addAndGet(snapshot.copiedSections());
 
-        // ---- 主线程用原版 WalkNodeEvaluator 取起点节点 + 捕获生物参数 ----
+        // ---- 主线程用原版 NodeEvaluator（Walk/Fly/Swim/Amphibious）取起点节点 + 捕获生物参数 ----
         Node start;
         MobPathProfile profile;
         try {
@@ -278,7 +289,8 @@ public final class AsyncPathManager {
         List<BlockPos> targetPositions = new ArrayList<>(targetsCopy);
         long submitGameTime = level.getGameTime();
         AsyncPathRequest request = new AsyncPathRequest(duck, targetPositions, targetsCopy,
-            reachRange, above, followRange, maxVisitedMultiplier, autoApply, submitGameTime, verifyThis, expected);
+            reachRange, above, followRange, maxVisitedMultiplier, autoApply, submitGameTime, verifyThis, expected,
+            brainOwner);
         int maxVisitedNodes = ((PathFinderAccessor) pathFinder).fasterentity$maxVisitedNodes();
         boolean submitted = AsyncPathExecutor.submit(request, snapshot, profile, start, maxVisitedNodes);
         if (!submitted) {
@@ -286,6 +298,15 @@ public final class AsyncPathManager {
             return runVanilla(duck, region, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
         }
         PathStats.submitted.incrementAndGet();
+        if (evaluatorClass == SwimNodeEvaluator.class) {
+            PathStats.asyncSwim.incrementAndGet();
+        } else if (evaluatorClass == AmphibiousNodeEvaluator.class) {
+            PathStats.asyncAmphibious.incrementAndGet();
+        } else if (evaluatorClass == FlyNodeEvaluator.class) {
+            PathStats.asyncFly.incrementAndGet();
+        } else {
+            PathStats.asyncWalk.incrementAndGet();
+        }
         duck.fasterentity$setPending(request);
         return null;
     }

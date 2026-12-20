@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "fasterentity.refmap.json",
   "mixins": [
+    "AcquirePoiMixin",
+    "AmphibiousNodeEvaluatorAccessor",
     "BehaviorMixin",
     "BlockCollisionsMixin",
     "BlockGetterMixin",
@@ -34,8 +36,10 @@
     "ServerChunkCacheMixin",
     "ServerEntityMixin",
     "SensingMixin",
+    "SwimNodeEvaluatorAccessor",
     "SynchedEntityDataMixin",
-    "TrackedEntityMixin"
+    "TrackedEntityMixin",
+    "YieldJobSiteMixin"
   ],
   "injectors": {
     "defaultRequire": 1

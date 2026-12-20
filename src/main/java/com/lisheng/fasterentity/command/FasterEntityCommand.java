@@ -55,6 +55,9 @@ public final class FasterEntityCommand {
                 .then(Commands.literal("brainMoveTo")
                     .then(Commands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> toggleBrainMoveTo(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
+                .then(Commands.literal("brainBehaviors")
+                    .then(Commands.argument("enabled", BoolArgumentType.bool())
+                        .executes(ctx -> toggleBrainBehaviors(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
                 .then(Commands.literal("goal")
                     .then(Commands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> toggleGoal(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
@@ -100,9 +103,9 @@ public final class FasterEntityCommand {
     private static int status(CommandSourceStack source) {
         send(source, "=== FasterEntity 状态 ===");
         send(source, String.format(Locale.ROOT,
-            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastBlockRaycast=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
+            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s brainBehaviors=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastBlockRaycast=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
             FeatureFlags.asyncPathfinding, FeatureFlags.goalSelectorOptimization,
-            FeatureFlags.brainOptimization, FeatureFlags.asyncBrainMoveTo, FeatureFlags.fastEntityDataAccess,
+            FeatureFlags.brainOptimization, FeatureFlags.asyncBrainMoveTo, FeatureFlags.asyncBrainBehaviors, FeatureFlags.fastEntityDataAccess,
             FeatureFlags.fastEntityLookup, FeatureFlags.fastEntityBroadphase, FeatureFlags.fastChunkLookup,
             FeatureFlags.fastEntityBlockCache, FeatureFlags.fastBlockCollisions, FeatureFlags.fastBlockRaycast,
             FeatureFlags.fastFluidCheck,
@@ -142,6 +145,7 @@ public final class FasterEntityCommand {
             + " workerErrors=" + PathStats.workerExceptions.get());
         send(source, "回退同步: nonVanilla=" + PathStats.fallbackNonVanilla.get()
             + " brainMob=" + PathStats.fallbackBrainMob.get()
+            + " brainBusy=" + PathStats.fallbackBrainBusy.get()
             + " offThread=" + PathStats.fallbackNotServerThread.get()
             + " radius=" + PathStats.fallbackRadius.get()
             + " border=" + PathStats.fallbackBorder.get()
@@ -156,6 +160,12 @@ public final class FasterEntityCommand {
                 : (double) PathStats.snapshotSections.get() / (double) PathStats.snapshotRequests.get()));
         send(source, "校验: checked=" + PathStats.verifyChecked.get()
             + " mismatches=" + PathStats.verifyMismatches.get());
+        send(source, "Brain 行为异步请求: acquirePoi=" + PathStats.brainAcquirePoiAsync.get()
+            + " yieldJobSite=" + PathStats.brainYieldJobSiteAsync.get());
+        send(source, "寻路器异步提交: walk=" + PathStats.asyncWalk.get()
+            + " fly=" + PathStats.asyncFly.get()
+            + " swim=" + PathStats.asyncSwim.get()
+            + " amphibious=" + PathStats.asyncAmphibious.get());
     }
 
     private static int resetStats(CommandSourceStack source) {
@@ -200,7 +210,7 @@ public final class FasterEntityCommand {
         send(source, String.format(Locale.ROOT,
             "== 服务器 tick 性能（最近 100 tick）== tickCount=%d avg=%.2f ms p50=%.2f ms p95=%.2f ms max=%.2f ms ~TPS=%.2f",
             server.getTickCount(), avgMs, p50Ms, p95Ms, maxMs, tps));
-        send(source, "提示：/fasterentity toggle <async|brainMoveTo|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|raycast|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
+        send(source, "提示：/fasterentity toggle <async|brainMoveTo|brainBehaviors|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|raycast|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
         return 1;
     }
 
@@ -213,6 +223,12 @@ public final class FasterEntityCommand {
     private static int toggleBrainMoveTo(CommandSourceStack source, boolean enabled) {
         FeatureFlags.asyncBrainMoveTo = enabled;
         send(source, "asyncBrainMoveTo = " + enabled + "（运行期生效）");
+        return 1;
+    }
+
+    private static int toggleBrainBehaviors(CommandSourceStack source, boolean enabled) {
+        FeatureFlags.asyncBrainBehaviors = enabled;
+        send(source, "asyncBrainBehaviors = " + enabled + "（运行期生效）");
         return 1;
     }
 

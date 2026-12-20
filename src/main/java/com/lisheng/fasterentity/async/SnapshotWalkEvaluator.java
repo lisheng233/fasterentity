@@ -29,16 +29,16 @@ import java.util.HashMap;
  * </ul>
  * 输出路径在 {@code /fasterentity verify} 模式下与同快照的主线程原版 PathFinder 逐节点比对（预期 0 不一致）。
  */
-public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
+public class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
 
-    private final PathSnapshot level;
-    private final MobPathProfile mob;
+    protected final PathSnapshot level;
+    protected final MobPathProfile mob;
 
     private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<BlockPathTypes> pathTypesByPosCache = new Long2ObjectOpenHashMap<>();
     private final HashMap<AABB, Boolean> collisionCache = new HashMap<>();
 
-    private final BlockPos.MutableBlockPos scratchPos = new BlockPos.MutableBlockPos();
+    protected final BlockPos.MutableBlockPos scratchPos = new BlockPos.MutableBlockPos();
     private final boolean[] seenTypes;
     private final int[] touchedTypes;
     private final int fenceOrdinal;
@@ -55,7 +55,7 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
         this.nodes.put(BlockPos.asLong(start.x, start.y, start.z), start);
     }
 
-    private Node getNode(int x, int y, int z) {
+    protected Node getNode(int x, int y, int z) {
         long key = BlockPos.asLong(x, y, z);
         Node node = this.nodes.get(key);
         if (node == null) {
@@ -181,8 +181,8 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
     }
 
     @Nullable
-    private Node findAcceptedNode(int x, int y, int z, int remainingDepth, double startFloorLevel, Direction direction,
-                                  BlockPathTypes fromType) {
+    protected Node findAcceptedNode(int x, int y, int z, int remainingDepth, double startFloorLevel, Direction direction,
+                                    BlockPathTypes fromType) {
         Node node = null;
         int py = y;
         double floorHere = this.getFloorLevel(x, py, z);
@@ -202,7 +202,7 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
             node = null;
         }
 
-        if (type != BlockPathTypes.WALKABLE) {
+        if (type != BlockPathTypes.WALKABLE && (!this.isAmphibious() || type != BlockPathTypes.WATER)) {
             if ((node == null || node.costMalus < 0.0F) && remainingDepth > 0
                 && (type != BlockPathTypes.FENCE || this.mob.canWalkOverFences)
                 && type != BlockPathTypes.UNPASSABLE_RAIL
@@ -276,8 +276,12 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
         }
     }
 
-    private double getFloorLevel(int x, int y, int z) {
-        if (this.mob.canFloat && this.level.getFluidState(x, y, z).is(FluidTags.WATER)) {
+    protected boolean isAmphibious() {
+        return false;
+    }
+
+    protected double getFloorLevel(int x, int y, int z) {
+        if ((this.mob.canFloat || this.isAmphibious()) && this.level.getFluidState(x, y, z).is(FluidTags.WATER)) {
             return (double) y + 0.5D;
         }
         return floorLevel(this.level, x, y, z, this.scratchPos);
@@ -304,7 +308,7 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
         return node;
     }
 
-    private BlockPathTypes getCachedBlockType(int x, int y, int z) {
+    protected BlockPathTypes getCachedBlockType(int x, int y, int z) {
         long key = BlockPos.asLong(x, y, z);
         BlockPathTypes type = this.pathTypesByPosCache.get(key);
         if (type == null) {
@@ -333,8 +337,7 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
                     int bx = x + i;
                     int by = y + j;
                     int bz = z + k;
-                    this.scratchPos.set(bx, by, bz);
-                    BlockPathTypes type = WalkNodeEvaluator.getBlockPathTypeStatic(this.level, this.scratchPos);
+                    BlockPathTypes type = this.cellBlockPathType(bx, by, bz);
                     type = this.evaluateBlockPathType(type);
                     if (i == 0 && j == 0 && k == 0) {
                         base = type;
@@ -382,6 +385,26 @@ public final class SnapshotWalkEvaluator implements SnapshotPathEvaluator {
             seen[touched[i]] = false;
         }
         return result;
+    }
+
+    /** 单个方块的 Walk 路径类型（静态规则）；两栖评估器覆盖为 AmphibiousNodeEvaluator 的 3 参版本。 */
+    protected BlockPathTypes cellBlockPathType(int x, int y, int z) {
+        return WalkNodeEvaluator.getBlockPathTypeStatic(this.level, this.scratchPos.set(x, y, z));
+    }
+
+    protected static BlockPathTypes rawBlockPathType(PathSnapshot level, BlockPos.MutableBlockPos pos) {
+        return RawHelper.raw(level, pos);
+    }
+
+    /** {@code WalkNodeEvaluator.getBlockPathTypeRaw} 是 protected static；用极小子类把只读调用暴露给本类及子类。 */
+    private static final class RawHelper extends WalkNodeEvaluator {
+        private RawHelper() {
+            super();
+        }
+
+        static BlockPathTypes raw(PathSnapshot level, BlockPos.MutableBlockPos pos) {
+            return WalkNodeEvaluator.getBlockPathTypeRaw(level, pos);
+        }
     }
 
     private BlockPathTypes evaluateBlockPathType(BlockPathTypes type) {

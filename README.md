@@ -19,11 +19,11 @@
 
 | Module | Approach | Default |
 | --- | --- | --- |
-| **Multithreaded async pathfinding** | Server thread captures a 16³-section snapshot → worker pool runs a `Mob`-free A* → result applied on the server thread; anything ineligible falls back to vanilla sync pathfinding | On |
-| **Zero-allocation A* evaluators** | `SnapshotWalkEvaluator` (ground) and `SnapshotFlyEvaluator` (flying) mirror vanilla node-evaluation semantics 1:1; `FastPathFinder` mirrors vanilla search rules with O(n) path reconstruction | With async |
+| **Multithreaded async pathfinding** | Server thread captures a 16³-section snapshot → worker pool runs a `Mob`-free A* (Walk / Fly / Swim / Amphibious) → result applied on the server thread; anything ineligible falls back to vanilla sync pathfinding | On |
+| **Zero-allocation A* evaluators** | `SnapshotWalkEvaluator` (ground), `SnapshotFlyEvaluator` (flying), `SnapshotSwimEvaluator` (swimming) and `SnapshotAmphibiousEvaluator` (amphibious) mirror vanilla node-evaluation semantics 1:1; `FastPathFinder` mirrors vanilla search rules with O(n) path reconstruction | With async |
 | **Navigation fast path** | `PathNavigationMixin` merges `navFlags`; `isDone()` / `tick()` / `getPath()` check `pending == null` first and bypass the manager when nothing is pending | On |
 | **Goal scheduling** | Cached `WrappedGoal[]` replaces the `LinkedHashSet` iterator; 4-slot lock array + bitmask replaces `EnumMap/EnumSet`; cached 4-bit `Goal` flag mask (invalidated in `setFlags`) | On |
-| **Brain behaviors & sensors** | Flattened behavior-table cache + running-behavior bitmap; expiring-memory tracking (only TTL memories ticked) + `IdentityHashMap` memories; behavior memory-condition version cache; nearest-living-entity radix sort; per-chunk POI section bitmask; empty secondary-POI shortcut; async `MoveToTargetSink` | On |
+| **Brain behaviors & sensors** | Flattened behavior-table cache + running-behavior bitmap; expiring-memory tracking (only TTL memories ticked) + `IdentityHashMap` memories; behavior memory-condition version cache; nearest-living-entity radix sort; per-chunk POI section bitmask; empty secondary-POI shortcut; async `MoveToTargetSink` / `AcquirePoi` / `YieldJobSite` (owner token + waiting protocol) | On |
 | **Entity queries & chunks** | Per-section 2-block broadphase grid (lazy buckets/state objects/hybrid sort) + raw-list `EntitySection` iteration; `EntitySectionStorage` direct coordinate lookup and large-AABB query fix; 128-slot direct-mapped `Level.getChunk` cache + per-tick `ServerChunkCache` map fallback | On |
 | **Movement & collision** | Fast `BlockCollisions` explicit traversal, empty-section skipping, direct `LevelChunkSection` reads, type-2 cells skipped when the section has no `MOVING_PISTON`, full-block shape cache; `BlockGetter.clip` ray air short-circuit + direct server-`Level` section reads; dry-area fluid-scan skip; per-tick `onClimbable` reference cache; per-tick `getOnPos`/`getBlockStateOn` cache | On |
 | **Data sync & tracking** | Lock-free `SynchedEntityData` reads; allocation-free `ChunkMap.tick` tracking loop + ticking-range cache; skip `ServerEntity.sendChanges` packet construction without observers | On |
@@ -39,15 +39,15 @@
 2. **Mirror vanilla early returns**: empty targets, `mob.getY() < minBuildHeight`, `!canUpdatePath()`, or an unfinished existing path targeting the requested position return immediately as in vanilla.
 3. **Pending request handling**: each navigation keeps at most one pending request (shape = `reachRange / above / followRange / maxVisitedMultiplier`); `moveTo` / `recomputePath` requests auto-apply on completion; direct `createPath` callers pick up the finished result on retry; `maxStaleTicks` prevents starvation when moving targets keep changing the target set.
 4. **Eligibility**: requests that do not match fall back to vanilla sync pathfinding and are counted by reason (see 1.3).
-5. **Server-thread preparation**: builds the `PathNavigationRegion`; `PathSnapshot.capture` deep-copies only non-empty 16³ sections inside the region (`PalettedContainer.copy()`, independent palette and bit storage); vanilla `WalkNodeEvaluator` / `FlyNodeEvaluator` `prepare/getStart/done` produce the start node, and `MobPathProfile` captures the mob's dimensions, jump/fall limits, all `BlockPathTypes` maluses, capability flags, etc., plus a minimal `SnapshotCollisionContext`.
+5. **Server-thread preparation**: builds the `PathNavigationRegion`; `PathSnapshot.capture` deep-copies only non-empty 16³ sections inside the region (`PalettedContainer.copy()`, independent palette and bit storage); vanilla `WalkNodeEvaluator` / `FlyNodeEvaluator` / `SwimNodeEvaluator` / `AmphibiousNodeEvaluator` `prepare/getStart/done` produce the start node, and `MobPathProfile` captures the evaluator kind, mob dimensions, jump/fall limits, all `BlockPathTypes` maluses, capability flags, swim `allowBreaching` / amphibious `prefersShallowSwimming` and sea level, etc., plus a minimal `SnapshotCollisionContext`.
 6. **Submit to worker pool**: the `AsyncPathRequest` enters a bounded `ThreadPoolExecutor` (daemon threads `FasterEntity-Path-N`, idle-reclaimed) and the caller receives `null` for this call.
-7. **Worker computation**: `FastPathFinder` + `SnapshotWalkEvaluator` / `SnapshotFlyEvaluator` read only the `PathSnapshot` and immutable parameter copies; they never touch `Level`, `ChunkAccess`, `Mob` or `BlockEntity`.
-8. **Back on the server thread**: HEAD hooks on `PathNavigation#tick()` / `isDone()` / `getPath()` apply completed auto-apply requests. `FlyingPathNavigation` overrides `tick()` without calling `super.tick()`, so the `isDone()` hook handles both auto-apply and clearing `navFlags`. When nothing is pending (the vast majority of calls) the hook only performs a single field check and returns.
+7. **Worker computation**: `FastPathFinder` selects `SnapshotWalkEvaluator` / `SnapshotFlyEvaluator` / `SnapshotSwimEvaluator` / `SnapshotAmphibiousEvaluator` from `profile.kind` and reads only the `PathSnapshot` and immutable parameter copies; they never touch `Level`, `ChunkAccess`, `Mob` or `BlockEntity`.
+8. **Back on the server thread**: HEAD hooks on `PathNavigation#tick()` / `isDone()` / `getPath()` apply completed auto-apply requests. `FlyingPathNavigation` overrides `tick()` without calling `super.tick()`, so the `isDone()` hook handles both auto-apply and clearing `navFlags` (`WaterBoundPathNavigation` / `AmphibiousPathNavigation` use the base `tick()`). When nothing is pending (the vast majority of calls) the hook only performs a single field check and returns.
 
 ### 1.2 Supported Evaluators & Design Trade-offs
 
-- **Scope**: server main thread only, exact vanilla `PathFinder` + `WalkNodeEvaluator` / `FlyNodeEvaluator`. `FlyNodeEvaluator` support covers the 26-neighbor order, Fly block path types (lava/fire/berry/fence below, etc.) and footprint aggregation rules; `FlyingPathNavigation` auto-apply works through the `isDone()` hook.
-- **Brain mobs**: `MoveToTargetSink` (the shared behavior that executes `WALK_TARGET` for villagers, piglins, etc.) uses an async waiting protocol when `asyncPathfinding.brainMoveTo=true`: while the request is in flight it keeps `WALK_TARGET`, does not start the behavior and does not write the unreachable memory; success/failure then follows vanilla. Other Brain behaviors stay synchronous.
+- **Scope**: server main thread only, exact vanilla `PathFinder` + `WalkNodeEvaluator` / `FlyNodeEvaluator` / `SwimNodeEvaluator` / `AmphibiousNodeEvaluator`. `FlyNodeEvaluator` support covers the 26-neighbor order, Fly block path types and footprint aggregation; `SwimNodeEvaluator` covers 6 directions + 4 horizontal diagonals, `WATER`/`BREACH` rules, `allowBreaching` (dolphin) and the +8 dry-cell cost; `AmphibiousNodeEvaluator` covers `WATER`/`WATER_BORDER` rules, vertical neighbors and `prefersShallowSwimming` deep-water cost (vanilla navigations using the default amphibious evaluator such as `TurtlePathNavigation` are covered; custom subclasses such as frog's `FrogNodeEvaluator` fall back to sync).
+- **Brain mobs**: `MoveToTargetSink` (the shared behavior that executes `WALK_TARGET` for villagers, piglins, etc.) uses an async waiting protocol when `asyncPathfinding.brainMoveTo=true`: while the request is in flight it keeps `WALK_TARGET`, does not start the behavior and does not write the unreachable memory; success/failure then follows vanilla. `AcquirePoi` (POI claiming) and `YieldJobSite` (job-site yielding) use dedicated waiting controls when `asyncPathfinding.brainBehaviors=true`: original trigger conditions, POI scan order, memory mutations and retry backoff are preserved; only the reachability/candidate `createPath` is async and polled on later ticks. Pending requests carry an owner token: when different behaviors share one navigation they never steal or cancel each other's request and instead fall back to sync (`brainBusy`). Other direct-call behaviors that need a synchronous result (`VillagerMakeLove`, `PrepareRamNearestTarget`, `LongJumpToRandomPos`) and unadapted modded behaviors still fall back to sync.
 - **Snapshot cost & pure compute**: server-thread snapshot copying is roughly tens of µs per request; worker A* is roughly tens to hundreds of µs per request depending on radius/path length, while removing single-tick spikes from long paths.
 - **Fallback over guessing**: any uncertain case runs the original synchronous code.
 
@@ -56,8 +56,9 @@
 | Condition | Stat field |
 | --- | --- |
 | Client side or not the server thread | `offThread` |
-| `PathFinder` / `NodeEvaluator` is not an exact vanilla `PathFinder` / `WalkNodeEvaluator` / `FlyNodeEvaluator` (modded pathfinders) | `nonVanilla` |
-| Brain mob that is not an adapted `MoveToTargetSink` request (includes it when `brainMoveTo=false`) | `brainMob` |
+| `PathFinder` / `NodeEvaluator` is not an exact vanilla `PathFinder` / `WalkNodeEvaluator` / `FlyNodeEvaluator` / `SwimNodeEvaluator` / `AmphibiousNodeEvaluator` (modded pathfinders, frog's `FrogNodeEvaluator`, etc.) | `nonVanilla` |
+| Brain mob whose request is not owned by an adapted behavior (`MoveToTargetSink` under `brainMoveTo`; `AcquirePoi`/`YieldJobSite` under `brainBehaviors`; other behaviors always sync) | `brainMob` |
+| Navigation already has a pending request owned by another behavior (no stealing/cancelling; this call falls back to sync) | `brainBusy` |
 | Horizontal search radius exceeds `asyncPathfinding.maxRadius` or target count > 64 | `radius` / `other` |
 | Distance to world border < `searchRadius + 8` blocks | `border` |
 | Non-empty sections to copy exceed `maxSnapshotSections` | `sections` |
@@ -72,6 +73,8 @@
 
 - `SnapshotWalkEvaluator` replaces vanilla `WalkNodeEvaluator#getBlockPathType`'s per-block `EnumSet` allocation with a reusable `boolean[]` and ascending scan, preserving FENCE / UNPASSABLE_RAIL priority, negative/max malus and `OPEN && malus == 0 && entityWidth <= 1` rules; collision queries use the snapshot's `noCollision` (no entity/world-border collisions; near-border requests already fall back to sync).
 - `SnapshotFlyEvaluator` is a 1:1 port of vanilla 1.20.1 `FlyNodeEvaluator`: 26-neighbor order and `isOpen`/`hasMalus` gates, `findAcceptedNode` (WALKABLE gets +1 cost), Fly's dedicated block path type and footprint aggregation (no UNPASSABLE_RAIL special case, OPEN rule without `entityWidth <= 1`).
+- `SnapshotSwimEvaluator` is a 1:1 port of vanilla 1.20.1 `SwimNodeEvaluator`: 6 `Direction.values()` neighbors + 4 `Direction.Plane.HORIZONTAL` diagonals, `isNodeValid`/`isDiagonalNodeValid`, `WATER`/`BREACH` acceptance and +8 dry-cell cost; block path types scan the entity footprint checking `fluidState`, `isPathfindable(WATER)` and `isAir()`, preserving the vanilla mutable-pos end-of-loop final check.
+- `SnapshotAmphibiousEvaluator` extends `SnapshotWalkEvaluator` per vanilla `AmphibiousNodeEvaluator`: `isAmphibious()=true` (WATER nodes no longer sink/fall, water floor is y+0.5), `cellBlockPathType` turns raw WATER into `WATER_BORDER` when any raw neighbor is BLOCKED, adds up/down vertical neighbors (skipping down on TRAPDOOR), and applies +1 cost to WATER neighbors with y < seaLevel-10 when `prefersShallowSwimming`.
 - `FastPathFinder` mirrors vanilla multi-target selection, 1.5× heuristic fudge, Manhattan arrival test, visit cap and tie-breaking, with O(n) path reconstruction.
 
 ### 2.2 GoalSelector & Goal Flag Cache
@@ -89,7 +92,7 @@
 - **Visibility-cache capacity cap**: `NearestVisibleLivingEntitiesMixin` caps the initial capacity to `min(expectedSize, 16)`.
 - **POI per-chunk section bitmask**: `PoiManagerMixin` caches which y-sections of a chunk contain a `PoiSection`; chunks with no POIs return an empty stream after one hash lookup; `setDirty(sectionKey)` clears the entry.
 - **Empty secondary-POI shortcut**: `SecondaryPoiSensorMixin` directly runs `eraseMemory(SECONDARY_JOB_SITE)` when `secondaryPoi().isEmpty()`.
-- **MoveToTargetSink async waiting**: see 1.1 / 1.2.
+- **MoveToTargetSink / AcquirePoi / YieldJobSite async waiting**: see 1.1 / 1.2; the latter two are implemented by `AsyncAcquirePoiControl` / `AsyncYieldJobSite`, preserving vanilla OneShot semantics and all memory mutations while polling the reachability path asynchronously.
 
 ### 2.4 Entity Queries, Chunks, Movement/Collision & Tracking
 
@@ -137,7 +140,8 @@
 | `ai.lineOfSightCacheTicks` | `1` | 1 = vanilla; 2..20 = reuse line-of-sight cache for N ticks |
 | `asyncPathfinding.enabled` | `true` | Async pathfinding master switch |
 | `asyncPathfinding.brainMoveTo` | `true` | Allow Brain `MoveToTargetSink` to await async results |
-| `asyncPathfinding.threads` | `0` | 0 = auto `clamp(cores/2, 1, 4)`; 1..32 manual |
+| `asyncPathfinding.brainBehaviors` | `true` | Allow adapted Brain behaviors (`AcquirePoi` / `YieldJobSite`) to await async results |
+| `asyncPathfinding.threads` | `0` | 0 = auto `clamp(cores/2, 1, 16)`; 1..32 manual |
 | `asyncPathfinding.maxRadius` | `64` | Max horizontal search radius (blocks) eligible for async; larger falls back to sync |
 | `asyncPathfinding.maxStaleTicks` | `40` | How many ticks a completed result may still serve same-shape requests; 0 = exact target set only |
 | `asyncPathfinding.maxPendingTasks` | `512` | Queued-task cap; backpressure falls back to sync |
@@ -155,7 +159,7 @@
 | `/fasterentity verify <count>` | Compare the next N async paths node-by-node with vanilla (0 disables) |
 | `/fasterentity pathbench [iterations]` | Real-snapshot Walk/Fly A/B benchmark for nearby mobs |
 | `/fasterentity perf` | MSPT / p50 / p95 / max over the last 100 ticks |
-| `/fasterentity toggle <async\|brainMoveTo\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|raycast\|fluid\|ladder\|tracking> <true\|false>`, `toggle los <1..20>` | Runtime per-feature toggles for A/B |
+| `/fasterentity toggle <async\|brainMoveTo\|brainBehaviors\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|raycast\|fluid\|ladder\|tracking> <true\|false>`, `toggle los <1..20>` | Runtime per-feature toggles for A/B |
 | `/fasterentity resetflags` | Restore values from the current config file |
 
 ---
@@ -169,6 +173,7 @@
 - **Broadphase verification**: `-Dfasterentity.bpVerify=true` on the production 1000-zombie + 50-villager stress scene: **>1.8M queries, mismatches=0**.
 - **Brain verification**: `-Dfasterentity.brainVerify=true` >600k Brain ticks with 0 mismatches; `-Dfasterentity.behaviorVerify=true` >2M behavior memory-condition hits with 0 mismatches.
 - **Ray-cast verification**: `-Dfasterentity.raycastVerify=true` compares 400k+ `BlockGetter.clip` calls in a 20 s production 1000-zombie arena run field-by-field (type / block pos / direction / hit location / inside) against the equivalent non-short-circuit vanilla logic: mismatches=0; `/fasterentity status` shows checked / mismatches.
+- **Swim / amphibious & Brain behavior verification**: production server tank + workstation village scene (fish / dolphin / guardian / axolotl / turtle + jobless and level-2 farmer villagers + 30 composters), 40 s with `verify 100000`: `checked=1714, mismatches=0, workerErrors=0`; async submissions `walk=297 / swim=1491 / amphibious=277`, `AcquirePoi=31 / YieldJobSite=1` async requests, `brainBusy=7` (shared-navigation owner conflict fell back to sync), zero error log lines.
 
 ### 5.2 End-to-End Performance (v1.1.0)
 
@@ -188,8 +193,8 @@
 ## 6. Compatibility & Limitations
 
 - **Server-side logic only**: works on dedicated servers and integrated servers (singleplayer); client installation is harmless because client-side async entry points return immediately.
-- **Brain mobs**: only `MoveToTargetSink` is async; other Brain behaviors fall back to sync; disabling `brainMoveTo` makes all Brain mobs synchronous.
-- **Pathfinder scope**: any non-exact `PathFinder` / `NodeEvaluator` runs synchronously; `SwimNodeEvaluator` and modded pathfinders are not async.
+- **Brain mobs**: async coverage includes `MoveToTargetSink` (`brainMoveTo`) and `AcquirePoi` / `YieldJobSite` (`brainBehaviors`); other direct-`createPath` behaviors that need a synchronous result (`VillagerMakeLove`, `PrepareRamNearestTarget`, `LongJumpToRandomPos`) and unadapted modded behaviors fall back to sync; disabling the corresponding flag restores vanilla sync behavior.
+- **Pathfinder scope**: any non-exact `PathFinder` / `NodeEvaluator` falls back to sync; vanilla water/amphibious navigations (fish, dolphin, guardian, drowned water navigation, axolotl, turtle) are async, while custom subclasses such as frog's `FrogNodeEvaluator` and modded pathfinders remain synchronous.
 - **First-call latency**: async `createPath` returns `null` on the first call and delivers the result on a later tick; `moveTo`/`recomputePath` auto-apply; rare modded goals that call `createPath` once and treat `null` as permanent failure may misbehave (disable `asyncPathfinding.enabled` if needed).
 - **Snapshot consistency**: a path sees the world at submission time; later block changes are handled by the next request; `maxStaleTicks` allows short-lived reuse of completed results.
 - **Collision/fluid semantics**: snapshot collision uses the captured entity context and falls back near the world border; mobs relying on entity-entity collisions or custom fluids may fall back or be unsuitable for async; verification mode can expose differences.
@@ -239,15 +244,18 @@ src/main/java/com/lisheng/fasterentity/
 │   ├── EntityBroadphase.java / EntityBroadphaseState.java / BroadphaseScratch.java
 │   ├── EntityDistanceSorter.java stable radix/insertion distance sort
 │   ├── FullBlockShapeCache.java  thread-local world-space full-block shape cache
-│   └── FastBlockClip.java        fast BlockGetter.clip (air short-circuit + direct Level section reads)
+│   ├── FastBlockClip.java        fast BlockGetter.clip (air short-circuit + direct Level section reads)
+│   └── brain/                    AsyncAcquirePoiControl / AsyncYieldJobSite (async waiting Brain behaviors)
 ├── bridge/                       PathNavigationDuck, GoalFlagsDuck, BrainDuck, EntityIndexDuck,
 │                                 EntitySectionIndexDuck, LevelChunkSectionFluidDuck, ServerEntityDuck, TrackedEntityDuck
-├── mixin/                        PathNavigationMixin, GoalMixin, GoalSelectorMixin, BrainMixin, BehaviorMixin,
-│                                 MoveToTargetSinkMixin, SensingMixin, NearestLivingEntitySensorMixin,
-│                                 NearestVisibleLivingEntitiesMixin, PoiManagerMixin, SecondaryPoiSensorMixin,
-│                                 EntityMixin, LivingEntityMixin, LevelMixin, ServerChunkCacheMixin, ChunkMapMixin,
-│                                 TrackedEntityMixin, ServerEntityMixin, EntitySectionMixin, EntitySectionStorageMixin,
-│                                 BlockCollisionsMixin, BlockGetterMixin, LevelChunkSectionMixin, SynchedEntityDataMixin + accessors
+├── mixin/                        PathNavigationMixin, MoveToTargetSinkMixin, AcquirePoiMixin, YieldJobSiteMixin,
+│                                 GoalMixin, GoalSelectorMixin, BrainMixin, BehaviorMixin, SensingMixin,
+│                                 NearestLivingEntitySensorMixin, NearestVisibleLivingEntitiesMixin, PoiManagerMixin,
+│                                 SecondaryPoiSensorMixin, EntityMixin, LivingEntityMixin, LevelMixin,
+│                                 ServerChunkCacheMixin, ChunkMapMixin, TrackedEntityMixin, ServerEntityMixin,
+│                                 EntitySectionMixin, EntitySectionStorageMixin, BlockCollisionsMixin, BlockGetterMixin,
+│                                 LevelChunkSectionMixin, SynchedEntityDataMixin, SwimNodeEvaluatorAccessor,
+│                                 AmphibiousNodeEvaluatorAccessor + accessors
 ├── diag/PathStats.java           atomic counters and summaries
 ├── bench/AiBench.java            /fasterentity pathbench benchmark
 ├── command/FasterEntityCommand.java  /fasterentity commands

@@ -100,12 +100,13 @@ def parse_status(text):
 
     for line in text.splitlines():
         if line.startswith("开关:"):
-            m = re.search(r"asyncPath=(\w+) goalSelector=(\w+) brain=(\w+) brainMoveTo=(\w+) fastEntityData=(\w+) fastEntityLookup=(\w+) fastEntityBroadphase=(\w+) fastChunkLookup=(\w+) fastEntityBlockCache=(\w+) fastBlockCollisions=(\w+) fastFluidCheck=(\w+) fastLadderCheck=(\w+) fastUnobservedTracking=(\w+) losCacheTicks=(\d+)", line)
+            m = re.search(r"asyncPath=(\w+) goalSelector=(\w+) brain=(\w+) brainMoveTo=(\w+) brainBehaviors=(\w+) fastEntityData=(\w+) fastEntityLookup=(\w+) fastEntityBroadphase=(\w+) fastChunkLookup=(\w+) fastEntityBlockCache=(\w+) fastBlockCollisions=(\w+) fastBlockRaycast=(\w+) fastFluidCheck=(\w+) fastLadderCheck=(\w+) fastUnobservedTracking=(\w+) losCacheTicks=(\d+)", line)
             if m:
                 d["flags"] = (f"async={m.group(1)} goal={m.group(2)} brain={m.group(3)} brainMoveTo={m.group(4)} "
-                              f"data={m.group(5)} lookup={m.group(6)} broadphase={m.group(7)} chunk={m.group(8)} "
-                              f"blockcache={m.group(9)} collision={m.group(10)} fluid={m.group(11)} ladder={m.group(12)} "
-                              f"tracking={m.group(13)} los={m.group(14)}")
+                              f"brainBehaviors={m.group(5)} data={m.group(6)} lookup={m.group(7)} "
+                              f"broadphase={m.group(8)} chunk={m.group(9)} blockcache={m.group(10)} "
+                              f"collision={m.group(11)} raycast={m.group(12)} fluid={m.group(13)} ladder={m.group(14)} "
+                              f"tracking={m.group(15)} los={m.group(16)}")
         elif line.startswith("工作线程池:"):
             grab(r"configured=(\d+)", line, "configured")
             grab(r"auto=(\d+)", line, "auto")
@@ -122,6 +123,7 @@ def parse_status(text):
         elif line.startswith("回退同步:"):
             grab(r"nonVanilla=(\d+)", line, "nonVanilla")
             grab(r"brainMob=(\d+)", line, "brainMob")
+            grab(r"brainBusy=(\d+)", line, "brainBusy")
             grab(r"offThread=(\d+)", line, "offThread")
             grab(r"radius=(\d+)", line, "radius")
             grab(r"border=(\d+)", line, "border")

@@ -23,6 +23,9 @@ public final class AsyncPathRequest {
     final float maxVisitedMultiplier;
     final boolean autoApply;
     final long submitGameTime;
+    /** 已适配 Brain 行为的请求归属（行为实例）；普通请求为 null。同一导航上的挂起请求只有归属者可取走/替换。 */
+    @Nullable
+    final Object requester;
 
     /** 校验模式：提交时主线程同步算出的原版路径（可能为 null）。 */
     final boolean verify;
@@ -41,7 +44,8 @@ public final class AsyncPathRequest {
 
     AsyncPathRequest(PathNavigationDuck nav, List<BlockPos> targetPositions, Set<BlockPos> targetSet,
                      int reachRange, boolean above, float followRange, float maxVisitedMultiplier,
-                     boolean autoApply, long submitGameTime, boolean verify, @Nullable Path expected) {
+                     boolean autoApply, long submitGameTime, boolean verify, @Nullable Path expected,
+                     @Nullable Object requester) {
         this.nav = nav;
         this.targetPositions = targetPositions;
         this.targetSet = targetSet;
@@ -53,6 +57,12 @@ public final class AsyncPathRequest {
         this.submitGameTime = submitGameTime;
         this.verify = verify;
         this.expected = expected;
+        this.requester = requester;
+    }
+
+    @Nullable
+    public Object requester() {
+        return this.requester;
     }
 
     boolean sameShape(int reachRange, boolean above, float followRange, float maxVisitedMultiplier) {

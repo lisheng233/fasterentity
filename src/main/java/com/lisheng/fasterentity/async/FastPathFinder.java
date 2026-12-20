@@ -41,9 +41,12 @@ public final class FastPathFinder {
     public Path findPath(PathSnapshot snapshot, MobPathProfile profile, Node start, List<BlockPos> targetPositions,
                          float maxDistance, int reachRange, float maxVisitedNodesMultiplier) {
         this.openSet.clear();
-        SnapshotPathEvaluator evaluator = profile.flying
-            ? new SnapshotFlyEvaluator(snapshot, profile, start)
-            : new SnapshotWalkEvaluator(snapshot, profile, start);
+        SnapshotPathEvaluator evaluator = switch (profile.kind) {
+            case FLY -> new SnapshotFlyEvaluator(snapshot, profile, start);
+            case SWIM -> new SnapshotSwimEvaluator(snapshot, profile, start);
+            case AMPHIBIOUS -> new SnapshotAmphibiousEvaluator(snapshot, profile, start);
+            case WALK -> new SnapshotWalkEvaluator(snapshot, profile, start);
+        };
 
         // 与原版 PathFinder#findPath 相同的 HashMap 构造方式（Collectors.toMap 默认 HashMap），
         // 保留多目标并列时的目标迭代顺序，从而让路径选择结果与原版一致。

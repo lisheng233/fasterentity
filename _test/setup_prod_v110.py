@@ -51,6 +51,7 @@ CONFIG_TOML = """# FasterEntity test config: 16 worker threads, all optimization
 [asyncPathfinding]
 \tenabled = true
 \tbrainMoveTo = true
+\tbrainBehaviors = true
 \tthreads = 16
 \tmaxRadius = 64
 \tmaxStaleTicks = 40
@@ -122,6 +123,8 @@ def main():
             line = "rcon.port=25576"
         elif line.startswith("rcon.password="):
             line = "rcon.password=fasterentity"
+        elif line.startswith("spawn-animals="):
+            line = "spawn-animals=true"
         key = line.split("=", 1)[0] if "=" in line and not line.startswith("#") else None
         if key:
             seen.add(key)

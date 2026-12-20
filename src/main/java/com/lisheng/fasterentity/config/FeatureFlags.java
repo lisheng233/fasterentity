@@ -28,6 +28,7 @@ public final class FeatureFlags {
 
     public static volatile boolean asyncPathfinding = true;
     public static volatile boolean asyncBrainMoveTo = true;
+    public static volatile boolean asyncBrainBehaviors = true;
     public static volatile int asyncThreadsConfigured = 0;
     public static volatile int asyncMaxRadius = 64;
     public static volatile int asyncMaxStaleTicks = 40;
@@ -58,6 +59,7 @@ public final class FeatureFlags {
 
         asyncPathfinding = FasterEntityConfig.asyncPathfinding();
         asyncBrainMoveTo = FasterEntityConfig.asyncBrainMoveTo();
+        asyncBrainBehaviors = FasterEntityConfig.asyncBrainBehaviors();
         asyncThreadsConfigured = FasterEntityConfig.asyncThreads();
         asyncMaxRadius = FasterEntityConfig.asyncMaxRadius();
         asyncMaxStaleTicks = FasterEntityConfig.asyncMaxStaleTicks();
@@ -73,7 +75,7 @@ public final class FeatureFlags {
         if (configured > 0) {
             return Math.min(configured, 32);
         }
-        int auto = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
+        int auto = Math.max(1, Math.min(16, Runtime.getRuntime().availableProcessors() / 2));
         return auto;
     }
 

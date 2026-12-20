@@ -40,7 +40,7 @@ public class FasterEntity {
         if (!FeatureFlags.logStartupStatus) {
             return;
         }
-        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastBlockRaycast={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} threads={} (auto={})"
+        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastBlockRaycast={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} brainBehaviors={} threads={} (auto={})"
                 + " maxRadius={} maxStaleTicks={} maxSnapshotSections={} maxPending={} verifyAlways={}",
             trigger,
             FeatureFlags.goalSelectorOptimization,
@@ -58,6 +58,7 @@ public class FasterEntity {
             FeatureFlags.effectiveLosCacheTicks(),
             FeatureFlags.asyncPathfinding,
             FeatureFlags.asyncBrainMoveTo,
+            FeatureFlags.asyncBrainBehaviors,
             FeatureFlags.asyncThreadsConfigured,
             FeatureFlags.resolveWorkerThreads(),
             FeatureFlags.asyncMaxRadius,
@@ -66,8 +67,9 @@ public class FasterEntity {
             FeatureFlags.asyncMaxPendingTasks,
             FeatureFlags.asyncVerifyAlways);
         if (FeatureFlags.asyncPathfinding) {
-            LOGGER.info("[fasterentity] 异步寻路已启用：工作线程池 {} 线程；Brain 生物仅 MoveToTargetSink 走异步，"
-                + "其它 Brain 行为、非原版寻路器、世界边界附近、大半径/大快照/满队列请求自动回退原版同步寻路", FeatureFlags.resolveWorkerThreads());
+            LOGGER.info("[fasterentity] 异步寻路已启用：工作线程池 {} 线程；支持 Walk/Fly/Swim/Amphibious 原版寻路器与"
+                + " Brain 行为（MoveToTargetSink / AcquirePoi / YieldJobSite）；其它 Brain 行为、非原版寻路器、世界边界附近、"
+                + "大半径/大快照/满队列请求自动回退原版同步寻路", FeatureFlags.resolveWorkerThreads());
         } else {
             LOGGER.info("[fasterentity] 异步寻路关闭：全部寻路走原版同步实现；算法优化项仍按上方开关生效");
         }

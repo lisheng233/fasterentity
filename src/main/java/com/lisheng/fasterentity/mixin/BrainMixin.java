@@ -47,8 +47,9 @@ import java.util.Set;
  * </ol>
  *
  * <p>同时实现 {@link BrainDuck}：向异步寻路提供「是否有行为表/传感器」判断与记忆版本号。
- * 有行为表/传感器的 Brain 生物默认回退同步寻路，仅 {@code MoveToTargetSink} 在
- * {@code asyncPathfinding.brainMoveTo} 开启时通过等待协议走异步（见 {@link MoveToTargetSinkMixin}）。
+ * 有行为表/传感器的 Brain 生物中，已适配的 {@code MoveToTargetSink}（{@code asyncPathfinding.brainMoveTo}）与
+ * {@code AcquirePoi} / {@code YieldJobSite}（{@code asyncPathfinding.brainBehaviors}）通过归属标记 + 等待协议走异步，
+ * 其它 Brain 行为（VillagerMakeLove / PrepareRamNearestTarget / LongJumpToRandomPos 等）回退原版同步寻路。
  */
 @Mixin(value = Brain.class, priority = 1100)
 public abstract class BrainMixin implements BrainDuck {

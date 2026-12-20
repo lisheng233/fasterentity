@@ -19,11 +19,11 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 | 模块 | 做法 | 默认 |
 | --- | --- | --- |
-| **多线程异步寻路** | 主线程捕获 16³ 区块段快照 → 工作线程池跑无 `Mob` 依赖的 A* → 结果回主线程应用；不满足条件一律回退原版同步寻路 | 开 |
-| **零分配 A* 评估器** | `SnapshotWalkEvaluator`（地面）与 `SnapshotFlyEvaluator`（飞行）1:1 对齐原版节点评估语义；`FastPathFinder` 对齐原版搜索规则并 O(n) 重建路径 | 随异步寻路 |
+| **多线程异步寻路** | 主线程捕获 16³ 区块段快照 → 工作线程池跑无 `Mob` 依赖的 A*（Walk / Fly / Swim / Amphibious）→ 结果回主线程应用；不满足条件一律回退原版同步寻路 | 开 |
+| **零分配 A* 评估器** | `SnapshotWalkEvaluator`（地面）、`SnapshotFlyEvaluator`（飞行）、`SnapshotSwimEvaluator`（水生）、`SnapshotAmphibiousEvaluator`（两栖）1:1 对齐原版节点评估语义；`FastPathFinder` 对齐原版搜索规则并 O(n) 重建路径 | 随异步寻路 |
 | **导航器快速路径** | `PathNavigationMixin` 合并 `navFlags`；`isDone()` / `tick()` / `getPath()` 先判 `pending == null`，无挂起请求时不进入管理器 | 开 |
 | **Goal 调度** | `GoalSelector` 缓存数组替代 `LinkedHashSet` 迭代器；4 格锁数组 + 位掩码替代 `EnumMap/EnumSet`；`Goal` 4 位标志掩码缓存（`setFlags` 标脏） | 开 |
-| **Brain 行为与传感器** | 行为表扁平缓存 + 运行行为位图；过期记忆追踪（只 tick 带 TTL 记忆）+ `IdentityHashMap` 记忆表；行为记忆条件版本缓存；最近活体传感器距离基数排序；POI 区块段掩码缓存；空次要职业点短路；`MoveToTargetSink` 异步寻路 | 开 |
+| **Brain 行为与传感器** | 行为表扁平缓存 + 运行行为位图；过期记忆追踪（只 tick 带 TTL 记忆）+ `IdentityHashMap` 记忆表；行为记忆条件版本缓存；最近活体传感器距离基数排序；POI 区块段掩码缓存；空次要职业点短路；`MoveToTargetSink` / `AcquirePoi` / `YieldJobSite` 异步寻路（归属标记 + 等待协议） | 开 |
 | **实体查询与区块** | `EntitySection` 区块段内 2 格宽相网格（延迟分桶/状态桶/混合排序）+ 原始列表直读；`EntitySectionStorage` 直接坐标查表与大范围 AABB 查询修复；`Level.getChunk` 128 槽直映缓存 + `ServerChunkCache` 同 tick map 兜底 | 开 |
 | **移动与碰撞** | `BlockCollisions` 显式坐标遍历、空区块段跳段、`LevelChunkSection` 直读、无 `MOVING_PISTON` 段跳过 type2 格、整方块形状缓存；`BlockGetter.clip` 射线空气短路 + 服务端 `Level` 区块段直读；无流体区域跳过流体扫描；`onClimbable` 同 tick 引用缓存；`getOnPos` / `getBlockStateOn` 同 tick 缓存 | 开 |
 | **数据同步与追踪** | `SynchedEntityData` 无锁读取；`ChunkMap.tick` 追踪循环无分配化 + ticking 范围缓存；无追踪玩家时跳过 `ServerEntity.sendChanges` 包构造 | 开 |
@@ -39,15 +39,15 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 2. **镜像原版提前返回**：空目标、`mob.getY() < minBuildHeight`、`!canUpdatePath()`、已有未完成路径且目标命中缓存时直接返回。
 3. **处理挂起请求**：同一导航器同时只挂一个请求（形状 = `reachRange / above / followRange / maxVisitedMultiplier`）；`moveTo` / `recomputePath` 发起的请求完成后自动应用；直接 `createPath` 的调用方在后续重试中取走已完成结果；`maxStaleTicks` 机制避免目标移动导致重试饥饿。
 4. **资格判断**：不满足异步条件时回退原版同步寻路并计入对应统计（见 1.3）。
-5. **主线程准备**：构建 `PathNavigationRegion`；`PathSnapshot.capture` 只深拷贝区域内的非空 16³ 区块段（`PalettedContainer.copy()`，调色板与位存储独立）；`WalkNodeEvaluator` / `FlyNodeEvaluator` 的 `prepare/getStart/done` 取得起点并捕获 `MobPathProfile`（碰撞箱、跳跃/坠落、所有 `BlockPathTypes` 代价、能力标记等）与最小 `SnapshotCollisionContext`。
+5. **主线程准备**：构建 `PathNavigationRegion`；`PathSnapshot.capture` 只深拷贝区域内的非空 16³ 区块段（`PalettedContainer.copy()`，调色板与位存储独立）；原版 `WalkNodeEvaluator` / `FlyNodeEvaluator` / `SwimNodeEvaluator` / `AmphibiousNodeEvaluator` 的 `prepare/getStart/done` 取得起点并捕获 `MobPathProfile`（评估器类型、碰撞箱、跳跃/坠落、所有 `BlockPathTypes` 代价、能力标记、水生 breaching / 两栖浅水偏好、海平面等）与最小 `SnapshotCollisionContext`。
 6. **提交工作线程**：`AsyncPathRequest` 进入有界 `ThreadPoolExecutor`（守护线程 `FasterEntity-Path-N`，空闲回收），调用方本次得到 `null`。
-7. **工作线程计算**：`FastPathFinder` + `SnapshotWalkEvaluator` / `SnapshotFlyEvaluator` 只读 `PathSnapshot` 与不可变参数副本，不接触 `Level`、`ChunkAccess`、`Mob`、`BlockEntity`。
-8. **回到主线程**：`PathNavigation#tick()` / `isDone()` / `getPath()` 的 HEAD 注入把完成的自动应用请求写入导航；`FlyingPathNavigation` 不调用 `super.tick()`，因此 `isDone()` 钩子同时负责自动应用与清理 `navFlags`。无挂起请求时（绝大多数调用）只做一次字段判空即返回。
+7. **工作线程计算**：`FastPathFinder` 按 `profile.kind` 选择 `SnapshotWalkEvaluator` / `SnapshotFlyEvaluator` / `SnapshotSwimEvaluator` / `SnapshotAmphibiousEvaluator`，只读 `PathSnapshot` 与不可变参数副本，不接触 `Level`、`ChunkAccess`、`Mob`、`BlockEntity`。
+8. **回到主线程**：`PathNavigation#tick()` / `isDone()` / `getPath()` 的 HEAD 注入把完成的自动应用请求写入导航；`FlyingPathNavigation` 不调用 `super.tick()`，因此 `isDone()` 钩子同时负责自动应用与清理 `navFlags`（`WaterBoundPathNavigation` / `AmphibiousPathNavigation` 使用基类 `tick()`）。无挂起请求时（绝大多数调用）只做一次字段判空即返回。
 
 ### 1.2 支持的寻路器与设计取舍
 
-- **接管范围**：仅服务端主线程、原版精确类型 `PathFinder` + `WalkNodeEvaluator` / `FlyNodeEvaluator`。`FlyNodeEvaluator` 支持 26 邻域、飞行方块路径类型（下方岩浆/火/浆果/栅栏等）、实体占位聚合规则；`FlyingPathNavigation` 的自动应用通过 `isDone()` 钩子生效。
-- **Brain 生物**：`MoveToTargetSink`（村民、猪灵等执行 `WALK_TARGET` 的通用行为）在 `asyncPathfinding.brainMoveTo=true` 时走异步等待协议：请求在途时保留 `WALK_TARGET`、不启动行为、不写不可达记忆；完成/失败按原版流程处理。其它 Brain 行为仍同步回退。
+- **接管范围**：仅服务端主线程、原版精确类型 `PathFinder` + `WalkNodeEvaluator` / `FlyNodeEvaluator` / `SwimNodeEvaluator` / `AmphibiousNodeEvaluator`。`FlyNodeEvaluator` 支持 26 邻域、飞行方块路径类型与实体占位聚合；`SwimNodeEvaluator` 支持 6 方向 + 4 水平对角、`WATER`/`BREACH` 规则、`allowBreaching`（海豚）与无流体 +8 代价；`AmphibiousNodeEvaluator` 支持 `WATER`/`WATER_BORDER` 特殊规则、竖直邻域、`prefersShallowSwimming` 深水代价等（`TurtlePathNavigation` 等使用默认两栖评估器的原版导航生效；青蛙的 `FrogNodeEvaluator` 等自定义子类回退同步）。
+- **Brain 生物**：`MoveToTargetSink`（村民、猪灵等执行 `WALK_TARGET` 的通用行为）在 `asyncPathfinding.brainMoveTo=true` 时走异步等待协议：请求在途时保留 `WALK_TARGET`、不启动行为、不写不可达记忆，完成/失败按原版流程处理。`AcquirePoi`（认领 POI）与 `YieldJobSite`（让出职业点）在 `asyncPathfinding.brainBehaviors=true` 时使用各自的自定义等待实现：保留原版触发条件、POI 扫描顺序、记忆写入与重试退避，仅把可达性/候选路径的 `createPath` 改为异步并在后续 tick 轮询。同一导航的挂起请求带归属标记：不同行为共享导航时不抢占、不互相取消，而是回退同步（计入 `brainBusy`）。其它需要同步结果的直接调用行为（`VillagerMakeLove` / `PrepareRamNearestTarget` / `LongJumpToRandomPos`）与未适配模组行为仍回退同步。
 - **快照成本与纯计算**：主线程快照复制约十多到几十 µs/次；工作线程 A* 约数十到数百 µs/次（随搜索半径与路径长度变化），同时消除长路径造成的单 tick 尖峰。
 - **宁可回退，不做猜测**：任何不确定场景都走原版同步代码。
 
@@ -56,8 +56,9 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | 条件 | 统计字段 |
 | --- | --- |
 | 客户端或非服务端主线程 | `offThread` |
-| `PathFinder` / `NodeEvaluator` 不是原版 `PathFinder` / `WalkNodeEvaluator` / `FlyNodeEvaluator` 精确类型（模组自定义寻路器） | `nonVanilla` |
-| Brain 生物且不是已适配的 `MoveToTargetSink` 请求（`brainMoveTo=false` 时包括它） | `brainMob` |
+| `PathFinder` / `NodeEvaluator` 不是原版 `PathFinder` / `WalkNodeEvaluator` / `FlyNodeEvaluator` / `SwimNodeEvaluator` / `AmphibiousNodeEvaluator` 精确类型（模组自定义寻路器、青蛙 `FrogNodeEvaluator` 等） | `nonVanilla` |
+| Brain 生物且请求不是已适配行为持有（`MoveToTargetSink` 受 `brainMoveTo` 控制，`AcquirePoi`/`YieldJobSite` 受 `brainBehaviors` 控制；其它行为始终同步） | `brainMob` |
+| 同一导航已有其它行为持有的挂起请求（不抢占、不取消，本次回退同步） | `brainBusy` |
 | 水平搜索半径超过 `asyncPathfinding.maxRadius` 或目标数 > 64 | `radius` / `other` |
 | 距世界边界小于 `搜索半径 + 8` 格 | `border` |
 | 需要复制的非空区块段数超过 `maxSnapshotSections` | `sections` |
@@ -72,6 +73,8 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 - `SnapshotWalkEvaluator` 把原版 `WalkNodeEvaluator` 的 `getBlockPathType` 从每次分配 `EnumSet` 改为可复用 `boolean[]` + 升序扫描，逐条保持 FENCE / UNPASSABLE_RAIL 优先、负 malus / 最大 malus、`OPEN && malus == 0 && entityWidth <= 1` 等规则；碰撞查询走快照的 `noCollision`（不做实体/世界边界碰撞，边界附近已回退同步）。
 - `SnapshotFlyEvaluator` 1:1 移植 1.20.1 `FlyNodeEvaluator`：26 邻域扩展顺序与 `isOpen/hasMalus` 组合条件、`findAcceptedNode`（WALKABLE 额外 +1 代价）、Fly 专用方块路径类型、按实体占位聚合（不检查 UNPASSABLE_RAIL 特例、OPEN 规则不要求 `entityWidth <= 1`）。
+- `SnapshotSwimEvaluator` 1:1 移植 1.20.1 `SwimNodeEvaluator`：`Direction.values()` 6 方向 + `Direction.Plane.HORIZONTAL` 4 对角邻域、`isNodeValid` / `isDiagonalNodeValid`、`WATER`/`BREACH` 接受条件、无流体格 +8 代价；方块路径类型按实体占位逐格检查 `fluidState`、`isPathfindable(WATER)`、`isAir()`，保持循环结束后 mutable pos 落在最后一格的判定语义。
+- `SnapshotAmphibiousEvaluator` 继承 `SnapshotWalkEvaluator`，按原版 `AmphibiousNodeEvaluator` 覆盖：`isAmphibious()=true`（WATER 不再下沉展开、水格 floor 为 y+0.5）、`cellBlockPathType` 先取 raw 为 WATER 时检查 6 邻 raw BLOCKED → `WATER_BORDER`、上下竖直邻域（向下跳过 TRAPDOOR）、`prefersShallowSwimming` 时 y &lt; seaLevel-10 的 WATER 邻居 costMalus +1。
 - `FastPathFinder` 对齐原版多目标选择、1.5 倍启发式膨胀、曼哈顿到达判定、访问上限、并列取舍顺序，并改为 O(n) 路径重建。
 
 ### 2.2 GoalSelector 与 Goal 标志缓存
@@ -89,7 +92,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **视线缓存容量上限**：`NearestVisibleLivingEntitiesMixin` 将初始容量限制为 `min(expectedSize, 16)`。
 - **POI 查询区块段掩码缓存**：`PoiManagerMixin` 按区块缓存非空 `PoiSection` 的 y 段位掩码；无 POI 区块一次哈希即返回空流；`setDirty(sectionKey)` 清缓存。
 - **空次要职业点短路**：`SecondaryPoiSensorMixin` 在 `secondaryPoi().isEmpty()` 时直接 `eraseMemory(SECONDARY_JOB_SITE)`。
-- **MoveToTargetSink 异步等待**：见 1.1 / 1.2。
+- **MoveToTargetSink / AcquirePoi / YieldJobSite 异步等待**：见 1.1 / 1.2；后两者由 `AsyncAcquirePoiControl` / `AsyncYieldJobSite` 实现，保留原版 OneShot 语义与全部记忆操作，仅把可达性路径改为异步轮询。
 
 ### 2.4 实体查询、区块、移动碰撞与追踪
 
@@ -137,7 +140,8 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | `ai.lineOfSightCacheTicks` | `1` | 1 = 原版；2..20 = 视线缓存复用 N tick |
 | `asyncPathfinding.enabled` | `true` | 异步寻路总开关 |
 | `asyncPathfinding.brainMoveTo` | `true` | 允许 Brain `MoveToTargetSink` 等待异步结果 |
-| `asyncPathfinding.threads` | `0` | 0 = 自动 `clamp(核心数/2, 1, 4)`；1..32 手动指定 |
+| `asyncPathfinding.brainBehaviors` | `true` | 允许已适配 Brain 行为（`AcquirePoi` / `YieldJobSite`）等待异步结果 |
+| `asyncPathfinding.threads` | `0` | 0 = 自动 `clamp(核心数/2, 1, 16)`；1..32 手动指定 |
 | `asyncPathfinding.maxRadius` | `64` | 允许异步的水平搜索半径上限（方块），超过同步回退 |
 | `asyncPathfinding.maxStaleTicks` | `40` | 已完成结果最多保留多少 tick 仍可交给同形状后续请求；0 = 仅完全相同目标 |
 | `asyncPathfinding.maxPendingTasks` | `512` | 排队任务上限，超过背压回退同步 |
@@ -155,7 +159,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | `/fasterentity verify <count>` | 接下来 N 次异步寻路逐节点对比原版（0 关闭） |
 | `/fasterentity pathbench [iterations]` | 对附近实体做 Walk/Fly 真实快照 A/B 基准 |
 | `/fasterentity perf` | 最近 100 tick 的 MSPT / p50 / p95 / max |
-| `/fasterentity toggle <async\|brainMoveTo\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|raycast\|fluid\|ladder\|tracking> <true\|false>`、`toggle los <1..20>` | 运行期单项开关做 A/B |
+| `/fasterentity toggle <async\|brainMoveTo\|brainBehaviors\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|raycast\|fluid\|ladder\|tracking> <true\|false>`、`toggle los <1..20>` | 运行期单项开关做 A/B |
 | `/fasterentity resetflags` | 恢复当前配置文件值 |
 
 ---
@@ -169,6 +173,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **宽相索引校验**：`-Dfasterentity.bpVerify=true` 在生产服 1000 僵尸 + 50 村民压测中 **180 万+ 次查询，mismatches=0**。
 - **Brain 校验**：`-Dfasterentity.brainVerify=true` 60 万+ Brain tick 0 不一致；`-Dfasterentity.behaviorVerify=true` 200 万+ 次记忆条件命中 0 不一致。
 - **射线检测校验**：`-Dfasterentity.raycastVerify=true` 在生产服 1000 僵尸围场 20 s 中 **40 万+ 次** `BlockGetter.clip` 与不做空气跳过的原版等价实现逐字段（类型 / 方块坐标 / 方向 / 命中点 / inside）比对，mismatches=0；`/fasterentity status` 可查看 checked / mismatches。
+- **水生 / 两栖与 Brain 行为校验**：生产服自建水池 + 职业点村庄场景（鱼 / 海豚 / 守卫者 / 美西螈 / 海龟 + 无业村民与 2 级农民村民 + 30 个堆肥桶）40 s 内 `verify 100000`：`checked=1714, mismatches=0, workerErrors=0`；异步提交 `walk=297 / swim=1491 / amphibious=277`，`AcquirePoi=31 / YieldJobSite=1` 次异步请求，`brainBusy=7`（同导航归属冲突回退同步），全程无异常日志。
 
 ### 5.2 端到端性能（v1.1.0）
 
@@ -188,8 +193,8 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 ## 六、兼容性与限制
 
 - **仅服务端逻辑**：单机（集成服务器）与专用服务器生效；客户端安装无害，客户端侧异步入口直接返回。
-- **Brain 生物**：仅 `MoveToTargetSink` 异步，其它 Brain 行为同步回退；关闭 `brainMoveTo` 后全部同步。
-- **寻路器范围**：`PathFinder` / `NodeEvaluator` 非原版精确类型时全部同步；水生 `SwimNodeEvaluator` 与模组自定义寻路器不在异步范围内。
+- **Brain 生物**：异步覆盖 `MoveToTargetSink`（`brainMoveTo`）与 `AcquirePoi` / `YieldJobSite`（`brainBehaviors`）；其它需要同步结果的直接 `createPath` 行为（`VillagerMakeLove`、`PrepareRamNearestTarget`、`LongJumpToRandomPos`）及未适配的模组行为回退同步；关闭对应开关后回到原版同步实现。
+- **寻路器范围**：`PathFinder` / `NodeEvaluator` 非上述四种原版精确类型时同步回退；水生 / 两栖原版导航（鱼、海豚、守卫者、溺尸水生导航、美西螈、海龟）走异步，青蛙的 `FrogNodeEvaluator` 等自定义子类及模组自定义寻路器不在异步范围内。
 - **首次调用延迟**：异步 `createPath` 首次返回 `null`，结果在后续 tick 到达；`moveTo`/`recomputePath` 自动应用；极端只调用一次且把 `null` 当永久失败的模组 Goal 可能受影响（可关闭 `asyncPathfinding.enabled`）。
 - **快照一致性**：一次寻路看到提交瞬间的世界；之后的方块变化由下一次寻路处理；`maxStaleTicks` 允许短时复用已完成结果。
 - **碰撞/流体语义**：快照碰撞使用捕获的实体上下文，世界边界附近回退同步；依赖其它实体碰撞或自定义流体的生物可能回退/不适用异步；校验模式可发现差异。
@@ -239,15 +244,18 @@ src/main/java/com/lisheng/fasterentity/
 │   ├── EntityBroadphase.java / EntityBroadphaseState.java / BroadphaseScratch.java
 │   ├── EntityDistanceSorter.java 最近实体距离稳定基数/插入排序
 │   ├── FullBlockShapeCache.java  线程本地整方块世界坐标形状缓存
-│   └── FastBlockClip.java        BlockGetter.clip 快速实现（空气短路 + Level 区块段直读）
+│   ├── FastBlockClip.java        BlockGetter.clip 快速实现（空气短路 + Level 区块段直读）
+│   └── brain/                    AsyncAcquirePoiControl / AsyncYieldJobSite（Brain 行为异步等待实现）
 ├── bridge/                       PathNavigationDuck, GoalFlagsDuck, BrainDuck, EntityIndexDuck,
 │                                 EntitySectionIndexDuck, LevelChunkSectionFluidDuck, ServerEntityDuck, TrackedEntityDuck
-├── mixin/                        PathNavigationMixin, GoalMixin, GoalSelectorMixin, BrainMixin, BehaviorMixin,
-│                                 MoveToTargetSinkMixin, SensingMixin, NearestLivingEntitySensorMixin,
-│                                 NearestVisibleLivingEntitiesMixin, PoiManagerMixin, SecondaryPoiSensorMixin,
-│                                 EntityMixin, LivingEntityMixin, LevelMixin, ServerChunkCacheMixin, ChunkMapMixin,
-│                                 TrackedEntityMixin, ServerEntityMixin, EntitySectionMixin, EntitySectionStorageMixin,
-│                                 BlockCollisionsMixin, BlockGetterMixin, LevelChunkSectionMixin, SynchedEntityDataMixin + accessors
+├── mixin/                        PathNavigationMixin, MoveToTargetSinkMixin, AcquirePoiMixin, YieldJobSiteMixin,
+│                                 GoalMixin, GoalSelectorMixin, BrainMixin, BehaviorMixin, SensingMixin,
+│                                 NearestLivingEntitySensorMixin, NearestVisibleLivingEntitiesMixin, PoiManagerMixin,
+│                                 SecondaryPoiSensorMixin, EntityMixin, LivingEntityMixin, LevelMixin,
+│                                 ServerChunkCacheMixin, ChunkMapMixin, TrackedEntityMixin, ServerEntityMixin,
+│                                 EntitySectionMixin, EntitySectionStorageMixin, BlockCollisionsMixin, BlockGetterMixin,
+│                                 LevelChunkSectionMixin, SynchedEntityDataMixin, SwimNodeEvaluatorAccessor,
+│                                 AmphibiousNodeEvaluatorAccessor + accessors
 ├── diag/PathStats.java           原子计数器与摘要
 ├── bench/AiBench.java            /fasterentity pathbench 基准
 ├── command/FasterEntityCommand.java  /fasterentity 命令
