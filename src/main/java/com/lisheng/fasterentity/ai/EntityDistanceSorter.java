@@ -56,7 +56,8 @@ public final class EntityDistanceSorter {
         }
     }
 
-    private static void insertionSort(Object[] entities, long[] keys, int lo, int hi) {
+    /** 包内可见：供单元测试直接验证稳定插入排序。 */
+    static void insertionSort(Object[] entities, long[] keys, int lo, int hi) {
         for (int i = lo + 1; i < hi; i++) {
             Object entity = entities[i];
             long key = keys[i];
@@ -74,9 +75,10 @@ public final class EntityDistanceSorter {
     /**
      * 稳定的 LSD 基数排序（8 位一趟）。先计算所有键相对首键的差异位，全同字节直接跳过，
      * 每趟按原顺序计数分配保证稳定性；排序结束若结果在 temp 数组则拷回 entities。
+     * 包内可见：供单元测试直接验证稳定基数排序。
      */
-    private static void radixSort(Object[] entities, long[] keys, Object[] tempEntities, long[] tempKeys,
-                                  int n, int[] counts) {
+    static void radixSort(Object[] entities, long[] keys, Object[] tempEntities, long[] tempKeys,
+                          int n, int[] counts) {
         long diff = 0L;
         long first = keys[0];
         for (int i = 1; i < n; i++) {

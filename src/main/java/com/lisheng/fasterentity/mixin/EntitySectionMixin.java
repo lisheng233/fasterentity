@@ -36,7 +36,7 @@ import java.util.Map;
  *       {@code Collections.unmodifiableCollection} 包装，按原顺序遍历内部 {@code allInstances} / {@code byClass} 列表；</li>
  *   <li><b>forClass 测试省去 tryCast</b>：{@code EntityTypeTest.forClass(...)} 的 tryCast 只是 baseClass.isInstance，
  *       按类缓存列表已保证全部是 baseClass 实例；</li>
- *   <li><b>区块段内 2 格宽相网格</b>（{@code ai.fastEntityBroadphase}）：把 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周 1 格 padding
+ *   <li><b>区块段内 2 格宽相网格</b>（{@code ai.fastEntityBroadphase}）：把 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周各 1 个子格 padding
  *       （10×10×10 = 1000 桶，6×4 bit 打包局部子格范围）；桶数组只在区块段实体数超过 8 时延迟分配，稀疏段零额外内存。
  *       实体按碰撞箱覆盖的子格插入桶中（桶内存放带 {@code entity} 与当前 {@code box} 引用的状态对象），
  *       碰撞箱超出 padding 的超大实体进入 oversized 列表。
@@ -86,27 +86,15 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
     @Override
     public void fasterentity$setSectionKey(long sectionKey) {
         this.fasterentity$sectionKey = sectionKey;
-        this.fasterentity$baseX = (SectionPos.x(sectionKey) << EntityBroadphase.SECTION_CELLS_SHIFT) - EntityBroadphase.PAD;
-        this.fasterentity$baseY = (SectionPos.y(sectionKey) << EntityBroadphase.SECTION_CELLS_SHIFT) - EntityBroadphase.PAD;
-        this.fasterentity$baseZ = (SectionPos.z(sectionKey) << EntityBroadphase.SECTION_CELLS_SHIFT) - EntityBroadphase.PAD;
+        this.fasterentity$baseX = EntityBroadphase.baseCoord(SectionPos.x(sectionKey));
+        this.fasterentity$baseY = EntityBroadphase.baseCoord(SectionPos.y(sectionKey));
+        this.fasterentity$baseZ = EntityBroadphase.baseCoord(SectionPos.z(sectionKey));
     }
 
     /** 计算碰撞箱覆盖的局部子格范围并打包；超出 padding 范围返回 -1（oversized）。 */
     @Unique
     private int fasterentity$computeCells(AABB bb) {
-        int lx0 = (Mth.floor(bb.minX) >> EntityBroadphase.CELL_SHIFT) - this.fasterentity$baseX;
-        int lx1 = (Mth.floor(bb.maxX) >> EntityBroadphase.CELL_SHIFT) - this.fasterentity$baseX;
-        int ly0 = (Mth.floor(bb.minY) >> EntityBroadphase.CELL_SHIFT) - this.fasterentity$baseY;
-        int ly1 = (Mth.floor(bb.maxY) >> EntityBroadphase.CELL_SHIFT) - this.fasterentity$baseY;
-        int lz0 = (Mth.floor(bb.minZ) >> EntityBroadphase.CELL_SHIFT) - this.fasterentity$baseZ;
-        int lz1 = (Mth.floor(bb.maxZ) >> EntityBroadphase.CELL_SHIFT) - this.fasterentity$baseZ;
-        if (lx0 < 0 || ly0 < 0 || lz0 < 0
-            || lx1 >= EntityBroadphase.GRID || ly1 >= EntityBroadphase.GRID || lz1 >= EntityBroadphase.GRID) {
-            return -1;
-        }
-        return lx0 | (lx1 << EntityBroadphase.CELL_BITS)
-            | (ly0 << (EntityBroadphase.CELL_BITS * 2)) | (ly1 << (EntityBroadphase.CELL_BITS * 3))
-            | (lz0 << (EntityBroadphase.CELL_BITS * 4)) | (lz1 << (EntityBroadphase.CELL_BITS * 5));
+        return EntityBroadphase.computeCells(this.fasterentity$baseX, this.fasterentity$baseY, this.fasterentity$baseZ, bb);
     }
 
     @SuppressWarnings("unchecked")

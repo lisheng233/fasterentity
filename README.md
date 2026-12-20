@@ -25,7 +25,7 @@
 | **Goal scheduling** | Cached `WrappedGoal[]` replaces the `LinkedHashSet` iterator; 4-slot lock array + bitmask replaces `EnumMap/EnumSet`; cached 4-bit `Goal` flag mask (invalidated in `setFlags`) | On |
 | **Brain behaviors & sensors** | Flattened behavior-table cache + running-behavior bitmap; expiring-memory tracking (only TTL memories ticked) + `IdentityHashMap` memories; behavior memory-condition version cache; nearest-living-entity radix sort; per-chunk POI section bitmask; empty secondary-POI shortcut; async `MoveToTargetSink` | On |
 | **Entity queries & chunks** | Per-section 2-block broadphase grid (lazy buckets/state objects/hybrid sort) + raw-list `EntitySection` iteration; `EntitySectionStorage` direct coordinate lookup and large-AABB query fix; 128-slot direct-mapped `Level.getChunk` cache + per-tick `ServerChunkCache` map fallback | On |
-| **Movement & collision** | Fast `BlockCollisions` explicit traversal, empty-section skipping, direct `LevelChunkSection` reads, type-2 cells skipped when the section has no `MOVING_PISTON`, full-block shape cache; dry-area fluid-scan skip; per-tick `onClimbable` reference cache; per-tick `getOnPos`/`getBlockStateOn` cache | On |
+| **Movement & collision** | Fast `BlockCollisions` explicit traversal, empty-section skipping, direct `LevelChunkSection` reads, type-2 cells skipped when the section has no `MOVING_PISTON`, full-block shape cache; `BlockGetter.clip` ray air short-circuit + direct server-`Level` section reads; dry-area fluid-scan skip; per-tick `onClimbable` reference cache; per-tick `getOnPos`/`getBlockStateOn` cache | On |
 | **Data sync & tracking** | Lock-free `SynchedEntityData` reads; allocation-free `ChunkMap.tick` tracking loop + ticking-range cache; skip `ServerEntity.sendChanges` packet construction without observers | On |
 | **Cross-tick line-of-sight reuse** | Optional: clear `Sensing` seen/unseen cache only every N ticks | Off (default 1 = vanilla) |
 
@@ -94,7 +94,7 @@
 ### 2.4 Entity Queries, Chunks, Movement/Collision & Tracking
 
 - **Per-section 2-block broadphase index** (`EntitySectionMixin` + `EntityBroadphaseState`, `ai.fastEntityBroadphase`, toggle `broadphase`):
-  - Each 16³ section is divided into 8×8×8 two-block cells padded by one cell on every side → 10×10×10 = 1000 buckets (packed local cell range in 6×4 bits). The bucket array is allocated only when a section first exceeds 8 entities, so sparse sections pay no extra memory.
+  - Each 16³ section is divided into 8×8×8 two-block cells padded by one cell (2 blocks wide) on every side → 10×10×10 = 1000 buckets (packed local cell range in 6×4 bits). The bucket array is allocated only when a section first exceeds 8 entities, so sparse sections pay no extra memory.
   - Buckets/oversized list store `EntityBroadphaseState` objects with `entity` and current `box` references; moves/size changes are synced from `Entity.setBoundingBox` TAIL.
   - Small queries (≤32 cells) scan overlapping cells: the query AABB's six bounds are hoisted into locals and the strict `<`/`>` intersection test is inlined; multi-cell queries deduplicate with a query stamp; results are restored to `allInstances`/`byClass` order by `order` via hybrid sort (insertion for n ≤ 17, median-of-three quicksort above); `BroadphaseScratch` is reused per section.
   - Large queries, sparse sections (`indexedCount <= 8`), or sections with foreign non-`Entity` inserts (`foreignAccessCount != 0`) fall back to raw list order; diagnostic property `-Dfasterentity.bpVerify=true` compares every query against vanilla list order.
@@ -102,6 +102,7 @@
 - **`EntitySectionStorage` direct coordinate lookup**: small AABBs query the `sections` hash map directly by coordinates (single-section AABB does one lookup, empty map returns immediately) in exact vanilla order (signed ascending x; within x, ascending sectionKey); large queries (e.g. whole-dimension ±3e7 scans) iterate loaded sections, filter and visit them in ascending sectionKey order, fixing the old coordinate-cube freeze.
 - **`Level` chunk direct-mapped cache** (`LevelMixin` + `ServerChunkCacheMixin`, `ai.fastChunkLookup`): a 128-slot direct-mapped cache at the HEAD of `Level.getChunk(int,int,ChunkStatus,boolean)` (server main thread, `ChunkStatus.FULL`, non-null; slot `(x*31+z*17)&127`, storing key/tick/`ChunkAccess`); hits skip `getChunkSource` and map lookup; entries expire automatically when the tick differs. `ServerChunkCacheMixin` keeps the per-tick `Long2ObjectOpenHashMap` fallback.
 - **Fast `BlockCollisions`** (`BlockCollisionsMixin` + `LevelChunkSectionMixin`, `ai.fastBlockCollisions`): explicit `x → y → z` incremental loop; whole empty chunks/sections skipped; cached last chunk + direct `LevelChunkSection[]` reads; type-2 cells (two axes on the scan boundary) are skipped without reading block state when the current section palette has no `MOVING_PISTON`; `pos.set` deferred until after fast rejections; full-block results reuse a 64-slot thread-local `FullBlockShapeCache`; order and check priority match vanilla.
+- **Fast `BlockGetter.clip` ray casts** (`BlockGetterMixin` + `FastBlockClip`, `ai.fastBlockRaycast`, toggle `raycast`): `clip` is an interface default method and Mixin 0.8.5 interface mixins cannot `@Inject`, so an `@Overwrite` delegates to `FastBlockClip`; it reproduces vanilla `traverseBlocks` DDA stepping, hit priority and miss result, skips air + empty-fluid cells, and avoids calling `clip` on empty block/fluid shapes; for server `Level` it reads `LevelChunkSection` directly (caches the current chunk/sections, skips `hasOnlyAir` sections entirely, and reads fluid state from the same palette entry via `BlockState.getFluidState()`), eliminating two chunk/palette lookups per cell. Disabling the flag falls back to logic equivalent to vanilla `BlockGetter.clip`.
 - **Dry-area fluid-scan skip** (`EntityMixin` + `LevelChunkSectionMixin`, `ai.fastFluidCheck`): section palette caches `fasterentity$hasFluid()` (invalidated on `setBlockState` / read); the AABB is not deflated into a new object — equivalent `min + 0.001` / `max - 0.001` bounds are converted to deduplicated chunk×section ranges; dry AABBs skip vanilla `updateFluidHeightAndDoFluidPushing`'s per-block scan.
 - **Per-tick `LivingEntity.onClimbable()` cache** (`LivingEntityMixin`, `ai.fastLadderCheck`): key = `tickCount + blockPosition reference + AABB reference` (`AABB` fields are final and `setBoundingBox` always replaces the reference; `BlockPos` is immutable and replaced only on block crossing); hits return directly and restore `lastClimbablePos` when present; misses call `ForgeHooks.isLivingOnLadder`; spectators use vanilla.
 - **Per-tick entity block-state cache** (`EntityMixin`, `ai.fastEntityBlockCache`): `getOnPos(float)` / `getBlockStateOnLegacy` / `getBlockStateOn` cache one `level.getBlockState` per `tickCount + BlockPos`.
@@ -129,6 +130,7 @@
 | `ai.fastChunkLookup` | `true` | 128-slot direct-mapped `Level.getChunk` cache + per-tick `ServerChunkCache` map fallback |
 | `ai.fastEntityBlockCache` | `true` | Per-tick `getOnPos` / `getBlockStateOn*` cache |
 | `ai.fastBlockCollisions` | `true` | Fast `BlockCollisions` traversal / empty-section skip / type-2 skip / full-block shape cache |
+| `ai.fastBlockRaycast` | `true` | Fast `BlockGetter.clip` air short-circuit + direct server-`Level` section reads |
 | `ai.fastFluidCheck` | `true` | Skip `updateFluidHeightAndDoFluidPushing` in dry areas |
 | `ai.fastLadderCheck` | `true` | Per-tick `LivingEntity.onClimbable()` reference cache |
 | `ai.fastUnobservedTracking` | `true` | ChunkMap tracking loop optimization + skip `sendChanges` without observers |
@@ -153,7 +155,7 @@
 | `/fasterentity verify <count>` | Compare the next N async paths node-by-node with vanilla (0 disables) |
 | `/fasterentity pathbench [iterations]` | Real-snapshot Walk/Fly A/B benchmark for nearby mobs |
 | `/fasterentity perf` | MSPT / p50 / p95 / max over the last 100 ticks |
-| `/fasterentity toggle <async\|brainMoveTo\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|fluid\|ladder\|tracking> <true\|false>`, `toggle los <1..20>` | Runtime per-feature toggles for A/B |
+| `/fasterentity toggle <async\|brainMoveTo\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|raycast\|fluid\|ladder\|tracking> <true\|false>`, `toggle los <1..20>` | Runtime per-feature toggles for A/B |
 | `/fasterentity resetflags` | Restore values from the current config file |
 
 ---
@@ -166,6 +168,7 @@
 - **Real-fight async verification**: modpack "shengdi sect vs huizai tide" `verify 500`: `submitted=2078, path=2077, null=0, workerErrors=0, nonVanilla=0`, `checked=467, mismatches=0`.
 - **Broadphase verification**: `-Dfasterentity.bpVerify=true` on the production 1000-zombie + 50-villager stress scene: **>1.8M queries, mismatches=0**.
 - **Brain verification**: `-Dfasterentity.brainVerify=true` >600k Brain ticks with 0 mismatches; `-Dfasterentity.behaviorVerify=true` >2M behavior memory-condition hits with 0 mismatches.
+- **Ray-cast verification**: `-Dfasterentity.raycastVerify=true` compares 400k+ `BlockGetter.clip` calls in a 20 s production 1000-zombie arena run field-by-field (type / block pos / direction / hit location / inside) against the equivalent non-short-circuit vanilla logic: mismatches=0; `/fasterentity status` shows checked / mismatches.
 
 ### 5.2 End-to-End Performance (v1.1.0)
 
@@ -201,12 +204,15 @@
 Requires JDK 17 (ForgeGradle 6 on the 1.20.1 line). `gradle.properties` points `org.gradle.java.home` at a local JDK 17 by default; adjust or remove it and set `JAVA_HOME`.
 
 ```bash
-./gradlew build         # output: build/libs/fasterentity-1.1.0.jar (reobfuscated)
+./gradlew test          # pure-logic unit tests (JUnit 5: sorting / broadphase packing / scratch growth / ray clipping)
+./gradlew build         # output: build/libs/fasterentity-1.1.0.jar (reobfuscated), runs test first
 ./gradlew runServer     # dev server (put eula=true into run/eula.txt on first run)
 ./gradlew runClient     # dev client
 ```
 
-Diagnostic system properties: `-Dfasterentity.bpVerify=true` (broadphase query-by-query comparison), `-Dfasterentity.brainVerify=true` (Brain bitmap comparison), `-Dfasterentity.behaviorVerify=true` (behavior memory-condition comparison).
+CI: `.github/workflows/build.yml` runs `./gradlew build` (including unit tests) on GitHub Actions (Ubuntu + JDK 17) and uploads the jar.
+
+Diagnostic system properties: `-Dfasterentity.bpVerify=true` (broadphase query-by-query comparison), `-Dfasterentity.brainVerify=true` (Brain bitmap comparison), `-Dfasterentity.behaviorVerify=true` (behavior memory-condition comparison), `-Dfasterentity.raycastVerify=true` (ray-clip field-by-field comparison).
 
 ---
 
@@ -232,7 +238,8 @@ src/main/java/com/lisheng/fasterentity/
 ├── ai/
 │   ├── EntityBroadphase.java / EntityBroadphaseState.java / BroadphaseScratch.java
 │   ├── EntityDistanceSorter.java stable radix/insertion distance sort
-│   └── FullBlockShapeCache.java  thread-local world-space full-block shape cache
+│   ├── FullBlockShapeCache.java  thread-local world-space full-block shape cache
+│   └── FastBlockClip.java        fast BlockGetter.clip (air short-circuit + direct Level section reads)
 ├── bridge/                       PathNavigationDuck, GoalFlagsDuck, BrainDuck, EntityIndexDuck,
 │                                 EntitySectionIndexDuck, LevelChunkSectionFluidDuck, ServerEntityDuck, TrackedEntityDuck
 ├── mixin/                        PathNavigationMixin, GoalMixin, GoalSelectorMixin, BrainMixin, BehaviorMixin,
@@ -240,7 +247,7 @@ src/main/java/com/lisheng/fasterentity/
 │                                 NearestVisibleLivingEntitiesMixin, PoiManagerMixin, SecondaryPoiSensorMixin,
 │                                 EntityMixin, LivingEntityMixin, LevelMixin, ServerChunkCacheMixin, ChunkMapMixin,
 │                                 TrackedEntityMixin, ServerEntityMixin, EntitySectionMixin, EntitySectionStorageMixin,
-│                                 BlockCollisionsMixin, LevelChunkSectionMixin, SynchedEntityDataMixin + accessors
+│                                 BlockCollisionsMixin, BlockGetterMixin, LevelChunkSectionMixin, SynchedEntityDataMixin + accessors
 ├── diag/PathStats.java           atomic counters and summaries
 ├── bench/AiBench.java            /fasterentity pathbench benchmark
 ├── command/FasterEntityCommand.java  /fasterentity commands

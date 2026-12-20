@@ -40,7 +40,7 @@ public class FasterEntity {
         if (!FeatureFlags.logStartupStatus) {
             return;
         }
-        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} threads={} (auto={})"
+        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastBlockRaycast={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} threads={} (auto={})"
                 + " maxRadius={} maxStaleTicks={} maxSnapshotSections={} maxPending={} verifyAlways={}",
             trigger,
             FeatureFlags.goalSelectorOptimization,
@@ -51,6 +51,7 @@ public class FasterEntity {
             FeatureFlags.fastChunkLookup,
             FeatureFlags.fastEntityBlockCache,
             FeatureFlags.fastBlockCollisions,
+            FeatureFlags.fastBlockRaycast,
             FeatureFlags.fastFluidCheck,
             FeatureFlags.fastLadderCheck,
             FeatureFlags.fastUnobservedTracking,

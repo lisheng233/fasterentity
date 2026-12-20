@@ -42,6 +42,7 @@ CONFIG_TOML = """# FasterEntity test config: 16 worker threads, all optimization
 \tfastChunkLookup = true
 \tfastEntityBlockCache = true
 \tfastBlockCollisions = true
+\tfastBlockRaycast = true
 \tfastFluidCheck = true
 \tfastLadderCheck = true
 \tfastUnobservedTracking = true

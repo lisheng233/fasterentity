@@ -1,6 +1,7 @@
 package com.lisheng.fasterentity.command;
 
 import com.lisheng.fasterentity.FasterEntity;
+import com.lisheng.fasterentity.ai.FastBlockClip;
 import com.lisheng.fasterentity.async.AsyncPathExecutor;
 import com.lisheng.fasterentity.bench.AiBench;
 import com.lisheng.fasterentity.config.FeatureFlags;
@@ -78,6 +79,9 @@ public final class FasterEntityCommand {
                 .then(Commands.literal("collision")
                     .then(Commands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> toggleCollision(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
+                .then(Commands.literal("raycast")
+                    .then(Commands.argument("enabled", BoolArgumentType.bool())
+                        .executes(ctx -> toggleRaycast(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
                 .then(Commands.literal("fluid")
                     .then(Commands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> toggleFluid(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
@@ -96,11 +100,12 @@ public final class FasterEntityCommand {
     private static int status(CommandSourceStack source) {
         send(source, "=== FasterEntity 状态 ===");
         send(source, String.format(Locale.ROOT,
-            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
+            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastBlockRaycast=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
             FeatureFlags.asyncPathfinding, FeatureFlags.goalSelectorOptimization,
             FeatureFlags.brainOptimization, FeatureFlags.asyncBrainMoveTo, FeatureFlags.fastEntityDataAccess,
             FeatureFlags.fastEntityLookup, FeatureFlags.fastEntityBroadphase, FeatureFlags.fastChunkLookup,
-            FeatureFlags.fastEntityBlockCache, FeatureFlags.fastBlockCollisions, FeatureFlags.fastFluidCheck,
+            FeatureFlags.fastEntityBlockCache, FeatureFlags.fastBlockCollisions, FeatureFlags.fastBlockRaycast,
+            FeatureFlags.fastFluidCheck,
             FeatureFlags.fastLadderCheck, FeatureFlags.fastUnobservedTracking,
             FeatureFlags.effectiveLosCacheTicks()));
         send(source, String.format(Locale.ROOT,
@@ -114,6 +119,9 @@ public final class FasterEntityCommand {
         send(source, "校验模式: verifyAlways=" + FeatureFlags.asyncVerifyAlways
             + " 临时剩余=" + PathStats.verifyRemaining.get()
             + "（/fasterentity verify <次数> 可临时开启逐节点对比）");
+        send(source, "射线检测校验: checked=" + FastBlockClip.verifyChecks()
+            + " mismatches=" + FastBlockClip.verifyMismatches()
+            + "（-Dfasterentity.raycastVerify=true 时逐次对照原版等价实现）");
         return 1;
     }
 
@@ -192,7 +200,7 @@ public final class FasterEntityCommand {
         send(source, String.format(Locale.ROOT,
             "== 服务器 tick 性能（最近 100 tick）== tickCount=%d avg=%.2f ms p50=%.2f ms p95=%.2f ms max=%.2f ms ~TPS=%.2f",
             server.getTickCount(), avgMs, p50Ms, p95Ms, maxMs, tps));
-        send(source, "提示：/fasterentity toggle <async|brainMoveTo|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
+        send(source, "提示：/fasterentity toggle <async|brainMoveTo|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|raycast|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
         return 1;
     }
 
@@ -253,6 +261,12 @@ public final class FasterEntityCommand {
     private static int toggleCollision(CommandSourceStack source, boolean enabled) {
         FeatureFlags.fastBlockCollisions = enabled;
         send(source, "fastBlockCollisions = " + enabled + "（运行期生效）");
+        return 1;
+    }
+
+    private static int toggleRaycast(CommandSourceStack source, boolean enabled) {
+        FeatureFlags.fastBlockRaycast = enabled;
+        send(source, "fastBlockRaycast = " + enabled + "（运行期生效）");
         return 1;
     }
 

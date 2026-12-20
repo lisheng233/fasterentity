@@ -20,6 +20,7 @@ public final class FeatureFlags {
     public static volatile boolean fastChunkLookup = true;
     public static volatile boolean fastEntityBlockCache = true;
     public static volatile boolean fastBlockCollisions = true;
+    public static volatile boolean fastBlockRaycast = true;
     public static volatile boolean fastFluidCheck = true;
     public static volatile boolean fastLadderCheck = true;
     public static volatile boolean fastUnobservedTracking = true;
@@ -49,6 +50,7 @@ public final class FeatureFlags {
         fastChunkLookup = FasterEntityConfig.fastChunkLookup();
         fastEntityBlockCache = FasterEntityConfig.fastEntityBlockCache();
         fastBlockCollisions = FasterEntityConfig.fastBlockCollisions();
+        fastBlockRaycast = FasterEntityConfig.fastBlockRaycast();
         fastFluidCheck = FasterEntityConfig.fastFluidCheck();
         fastLadderCheck = FasterEntityConfig.fastLadderCheck();
         fastUnobservedTracking = FasterEntityConfig.fastUnobservedTracking();

@@ -25,7 +25,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | **Goal 调度** | `GoalSelector` 缓存数组替代 `LinkedHashSet` 迭代器；4 格锁数组 + 位掩码替代 `EnumMap/EnumSet`；`Goal` 4 位标志掩码缓存（`setFlags` 标脏） | 开 |
 | **Brain 行为与传感器** | 行为表扁平缓存 + 运行行为位图；过期记忆追踪（只 tick 带 TTL 记忆）+ `IdentityHashMap` 记忆表；行为记忆条件版本缓存；最近活体传感器距离基数排序；POI 区块段掩码缓存；空次要职业点短路；`MoveToTargetSink` 异步寻路 | 开 |
 | **实体查询与区块** | `EntitySection` 区块段内 2 格宽相网格（延迟分桶/状态桶/混合排序）+ 原始列表直读；`EntitySectionStorage` 直接坐标查表与大范围 AABB 查询修复；`Level.getChunk` 128 槽直映缓存 + `ServerChunkCache` 同 tick map 兜底 | 开 |
-| **移动与碰撞** | `BlockCollisions` 显式坐标遍历、空区块段跳段、`LevelChunkSection` 直读、无 `MOVING_PISTON` 段跳过 type2 格、整方块形状缓存；无流体区域跳过流体扫描；`onClimbable` 同 tick 引用缓存；`getOnPos` / `getBlockStateOn` 同 tick 缓存 | 开 |
+| **移动与碰撞** | `BlockCollisions` 显式坐标遍历、空区块段跳段、`LevelChunkSection` 直读、无 `MOVING_PISTON` 段跳过 type2 格、整方块形状缓存；`BlockGetter.clip` 射线空气短路 + 服务端 `Level` 区块段直读；无流体区域跳过流体扫描；`onClimbable` 同 tick 引用缓存；`getOnPos` / `getBlockStateOn` 同 tick 缓存 | 开 |
 | **数据同步与追踪** | `SynchedEntityData` 无锁读取；`ChunkMap.tick` 追踪循环无分配化 + ticking 范围缓存；无追踪玩家时跳过 `ServerEntity.sendChanges` 包构造 | 开 |
 | **视线跨 tick 复用** | 可选：每 N tick 才清空 `Sensing` 的 seen/unseen 缓存 | 关（默认 1 = 原版） |
 
@@ -94,7 +94,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 ### 2.4 实体查询、区块、移动碰撞与追踪
 
 - **区块段内 2 格宽相索引**（`EntitySectionMixin` + `EntityBroadphaseState`，`ai.fastEntityBroadphase`，toggle `broadphase`）：
-  - 每个 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周 1 格 padding，共 10×10×10 = 1000 桶（6×4 bit 打包局部子格范围）；桶数组只在区块段实体数首次超过 8 时分配，稀疏段零额外内存。
+  - 每个 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周各 1 个子格 padding（2 格宽），共 10×10×10 = 1000 桶（6×4 bit 打包局部子格范围）；桶数组只在区块段实体数首次超过 8 时分配，稀疏段零额外内存。
   - 桶 / oversized 列表直接存 `EntityBroadphaseState`（带 `entity` 与当前 `box` 引用）；移动/尺寸变化经 `Entity.setBoundingBox` TAIL 同步。
   - 小范围查询（AABB 覆盖 ≤32 个子格）扫描相关子格：查询 AABB 六边界提升局部变量并内联严格 `<` / `>` 相交判定；多子格用查询时间戳去重；按 `order` 用混合排序（n ≤ 17 插入，更大三数取中快排）还原 `allInstances` / `byClass` 顺序；`BroadphaseScratch` 按区块段复用。
   - 大范围查询、稀疏段（`indexedCount <= 8`）或存在非 `Entity` 外部存入（`foreignAccessCount != 0`）回退原始列表；诊断属性 `-Dfasterentity.bpVerify=true` 逐查询对照原版顺序。
@@ -102,6 +102,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **`EntitySectionStorage` 直接坐标查表**：小范围 AABB 直接按坐标查 `sections` 哈希表（单 section 查询一次查表，空表直接返回），遍历顺序与原版一致（x 升序、同 x 内 sectionKey 升序）；大范围查询（如整维度 ±3e7 扫描）改为遍历已加载段、筛选并按 sectionKey 排序访问，修复原坐标立方循环导致的分钟级卡死。
 - **`Level` 区块直映缓存**（`LevelMixin` + `ServerChunkCacheMixin`，`ai.fastChunkLookup`）：`Level.getChunk(int,int,ChunkStatus,boolean)` HEAD 的 128 槽直接映射缓存（服务端主线程、`ChunkStatus.FULL`、非 null；槽位 `(x*31+z*17)&127`，槽内 key/tick/`ChunkAccess`）；命中跳过 `getChunkSource` 调用与 map 查找，tick 不同自动失效。`ServerChunkCacheMixin` 保留同 tick `Long2ObjectOpenHashMap` 作为兜底。
 - **`BlockCollisions` 快速遍历**（`BlockCollisionsMixin` + `LevelChunkSectionMixin`，`ai.fastBlockCollisions`）：显式 `x → y → z` 增量循环；空 chunk / 空 section 整段跳段；缓存最近区块与 `LevelChunkSection[]` 直读；type2（两个轴在扫描边界）当前 section 调色板无 `MOVING_PISTON` 时直接跳过；延迟 `pos.set` 到快速拒绝之后；整方块结果复用线程本地 64 槽 `FullBlockShapeCache`；结果顺序与判定优先级与原版一致。
+- **`BlockGetter.clip` 射线空气短路**（`BlockGetterMixin` + `FastBlockClip`，`ai.fastBlockRaycast`，toggle `raycast`）：`clip` 是接口默认方法且 Mixin 0.8.5 接口 Mixin 不支持 `@Inject`，因此用 `@Overwrite` 委托给 `FastBlockClip`；保持原版 `traverseBlocks` 的 DDA 步进、命中优先级与 miss 结果，空气 + 空流体格直接跳过，空方块/流体形状不再调用 `clip`；对服务端 `Level` 直读 `LevelChunkSection`（缓存当前 chunk/sections、`hasOnlyAir` 段整段跳过、流体状态取同一条目的 `BlockState.getFluidState()`），省去每格两次区块与调色板读取。关闭开关时走与 `BlockGetter.clip` 等价的原版逻辑。
 - **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`）：区块段调色板缓存 `fasterentity$hasFluid()`（`setBlockState` / `read` 失效）；AABB 不分配 deflate 对象，直接按 `min + 0.001` / `max - 0.001` 换算并去重为 chunk×section 范围检查；全无流体时跳过原版 `updateFluidHeightAndDoFluidPushing` 逐方块扫描。
 - **`LivingEntity.onClimbable()` 同 tick 缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`）：key = `tickCount + blockPosition 引用 + AABB 引用`（`AABB` 字段 final、`setBoundingBox` 总替换引用；`BlockPos` 不可变、跨方块才换对象）；命中直接返回并在有梯子时恢复 `lastClimbablePos`；未命中调用 `ForgeHooks.isLivingOnLadder`；旁观者走原版。
 - **实体同 tick 方块缓存**（`EntityMixin`，`ai.fastEntityBlockCache`）：`getOnPos(float)` / `getBlockStateOnLegacy` / `getBlockStateOn` 按 `tickCount + BlockPos` 缓存一次 `level.getBlockState`。
@@ -129,6 +130,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | `ai.fastChunkLookup` | `true` | `Level.getChunk` 128 槽直映缓存 + `ServerChunkCache` 同 tick map 兜底 |
 | `ai.fastEntityBlockCache` | `true` | 实体 `getOnPos` / `getBlockStateOn*` 同 tick 方块缓存 |
 | `ai.fastBlockCollisions` | `true` | `BlockCollisions` 快速遍历 / 空段跳过 / type2 跳过 / 整方块形状缓存 |
+| `ai.fastBlockRaycast` | `true` | `BlockGetter.clip` 射线空气短路 + 服务端 `Level` 区块段直读 |
 | `ai.fastFluidCheck` | `true` | 无流体区域跳过 `updateFluidHeightAndDoFluidPushing` 扫描 |
 | `ai.fastLadderCheck` | `true` | `LivingEntity.onClimbable()` 同 tick 引用缓存 |
 | `ai.fastUnobservedTracking` | `true` | ChunkMap 追踪循环优化 + 无观察者跳过 `sendChanges` |
@@ -153,7 +155,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | `/fasterentity verify <count>` | 接下来 N 次异步寻路逐节点对比原版（0 关闭） |
 | `/fasterentity pathbench [iterations]` | 对附近实体做 Walk/Fly 真实快照 A/B 基准 |
 | `/fasterentity perf` | 最近 100 tick 的 MSPT / p50 / p95 / max |
-| `/fasterentity toggle <async\|brainMoveTo\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|fluid\|ladder\|tracking> <true\|false>`、`toggle los <1..20>` | 运行期单项开关做 A/B |
+| `/fasterentity toggle <async\|brainMoveTo\|goal\|brain\|data\|lookup\|broadphase\|chunk\|blockcache\|collision\|raycast\|fluid\|ladder\|tracking> <true\|false>`、`toggle los <1..20>` | 运行期单项开关做 A/B |
 | `/fasterentity resetflags` | 恢复当前配置文件值 |
 
 ---
@@ -166,6 +168,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **异步寻路实战校验**：模组包「圣地宗门 vs 秽灾」`verify 500`：`submitted=2078, path=2077, null=0, workerErrors=0, nonVanilla=0`，`checked=467, mismatches=0`。
 - **宽相索引校验**：`-Dfasterentity.bpVerify=true` 在生产服 1000 僵尸 + 50 村民压测中 **180 万+ 次查询，mismatches=0**。
 - **Brain 校验**：`-Dfasterentity.brainVerify=true` 60 万+ Brain tick 0 不一致；`-Dfasterentity.behaviorVerify=true` 200 万+ 次记忆条件命中 0 不一致。
+- **射线检测校验**：`-Dfasterentity.raycastVerify=true` 在生产服 1000 僵尸围场 20 s 中 **40 万+ 次** `BlockGetter.clip` 与不做空气跳过的原版等价实现逐字段（类型 / 方块坐标 / 方向 / 命中点 / inside）比对，mismatches=0；`/fasterentity status` 可查看 checked / mismatches。
 
 ### 5.2 端到端性能（v1.1.0）
 
@@ -201,12 +204,15 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 需要 JDK 17（ForgeGradle 6 在 1.20.1 线要求）。`gradle.properties` 中 `org.gradle.java.home` 默认指向本机 JDK 17，可按环境修改或删除并设置 `JAVA_HOME`。
 
 ```bash
-./gradlew build         # 产物 build/libs/fasterentity-1.1.0.jar（已 reobf）
+./gradlew test          # 纯逻辑单元测试（JUnit 5：排序/宽相打包/暂存扩容/射线裁剪）
+./gradlew build         # 产物 build/libs/fasterentity-1.1.0.jar（已 reobf），会先跑 test
 ./gradlew runServer     # 开发服务器（首次需 run/eula.txt 写入 eula=true）
 ./gradlew runClient     # 开发客户端
 ```
 
-诊断系统属性：`-Dfasterentity.bpVerify=true`（宽相逐查询对照）、`-Dfasterentity.brainVerify=true`（Brain 位图对照）、`-Dfasterentity.behaviorVerify=true`（行为记忆条件对照）。
+CI：`.github/workflows/build.yml` 在 GitHub Actions（Ubuntu + JDK 17）上执行 `./gradlew build`（含单元测试）并上传 jar。
+
+诊断系统属性：`-Dfasterentity.bpVerify=true`（宽相逐查询对照）、`-Dfasterentity.brainVerify=true`（Brain 位图对照）、`-Dfasterentity.behaviorVerify=true`（行为记忆条件对照）、`-Dfasterentity.raycastVerify=true`（射线裁剪逐字段对照）。
 
 ---
 
@@ -232,7 +238,8 @@ src/main/java/com/lisheng/fasterentity/
 ├── ai/
 │   ├── EntityBroadphase.java / EntityBroadphaseState.java / BroadphaseScratch.java
 │   ├── EntityDistanceSorter.java 最近实体距离稳定基数/插入排序
-│   └── FullBlockShapeCache.java  线程本地整方块世界坐标形状缓存
+│   ├── FullBlockShapeCache.java  线程本地整方块世界坐标形状缓存
+│   └── FastBlockClip.java        BlockGetter.clip 快速实现（空气短路 + Level 区块段直读）
 ├── bridge/                       PathNavigationDuck, GoalFlagsDuck, BrainDuck, EntityIndexDuck,
 │                                 EntitySectionIndexDuck, LevelChunkSectionFluidDuck, ServerEntityDuck, TrackedEntityDuck
 ├── mixin/                        PathNavigationMixin, GoalMixin, GoalSelectorMixin, BrainMixin, BehaviorMixin,
@@ -240,7 +247,7 @@ src/main/java/com/lisheng/fasterentity/
 │                                 NearestVisibleLivingEntitiesMixin, PoiManagerMixin, SecondaryPoiSensorMixin,
 │                                 EntityMixin, LivingEntityMixin, LevelMixin, ServerChunkCacheMixin, ChunkMapMixin,
 │                                 TrackedEntityMixin, ServerEntityMixin, EntitySectionMixin, EntitySectionStorageMixin,
-│                                 BlockCollisionsMixin, LevelChunkSectionMixin, SynchedEntityDataMixin + accessors
+│                                 BlockCollisionsMixin, BlockGetterMixin, LevelChunkSectionMixin, SynchedEntityDataMixin + accessors
 ├── diag/PathStats.java           原子计数器与摘要
 ├── bench/AiBench.java            /fasterentity pathbench 基准
 ├── command/FasterEntityCommand.java  /fasterentity 命令

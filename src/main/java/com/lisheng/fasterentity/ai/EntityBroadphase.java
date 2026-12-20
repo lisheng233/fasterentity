@@ -1,6 +1,8 @@
 package com.lisheng.fasterentity.ai;
 
 import com.lisheng.fasterentity.FasterEntity;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -38,6 +40,30 @@ public final class EntityBroadphase {
     private static final AtomicInteger QUERY_STAMP = new AtomicInteger();
 
     private EntityBroadphase() {
+    }
+
+    /** 区块段坐标 → 宽相网格局部原点（含四周 1 格 padding），例如 section 0 → -1。 */
+    public static int baseCoord(int sectionCoord) {
+        return (sectionCoord << SECTION_CELLS_SHIFT) - PAD;
+    }
+
+    /**
+     * 计算碰撞箱覆盖的局部子格范围并打包为 6 个 4 bit 字段（lx0,lx1,ly0,ly1,lz0,lz1）；
+     * 碰撞箱超出 padding 网格（超大实体）时返回 -1。
+     */
+    public static int computeCells(int baseX, int baseY, int baseZ, AABB box) {
+        int lx0 = (Mth.floor(box.minX) >> CELL_SHIFT) - baseX;
+        int lx1 = (Mth.floor(box.maxX) >> CELL_SHIFT) - baseX;
+        int ly0 = (Mth.floor(box.minY) >> CELL_SHIFT) - baseY;
+        int ly1 = (Mth.floor(box.maxY) >> CELL_SHIFT) - baseY;
+        int lz0 = (Mth.floor(box.minZ) >> CELL_SHIFT) - baseZ;
+        int lz1 = (Mth.floor(box.maxZ) >> CELL_SHIFT) - baseZ;
+        if (lx0 < 0 || ly0 < 0 || lz0 < 0 || lx1 >= GRID || ly1 >= GRID || lz1 >= GRID) {
+            return -1;
+        }
+        return lx0 | (lx1 << CELL_BITS)
+            | (ly0 << (CELL_BITS * 2)) | (ly1 << (CELL_BITS * 3))
+            | (lz0 << (CELL_BITS * 4)) | (lz1 << (CELL_BITS * 5));
     }
 
     public static int nextStamp() {

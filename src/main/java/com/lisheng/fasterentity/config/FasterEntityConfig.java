@@ -22,6 +22,7 @@ public final class FasterEntityConfig {
     private static final ForgeConfigSpec.BooleanValue FAST_CHUNK_LOOKUP;
     private static final ForgeConfigSpec.BooleanValue FAST_ENTITY_BLOCK_CACHE;
     private static final ForgeConfigSpec.BooleanValue FAST_BLOCK_COLLISIONS;
+    private static final ForgeConfigSpec.BooleanValue FAST_BLOCK_RAYCAST;
     private static final ForgeConfigSpec.BooleanValue FAST_FLUID_CHECK;
     private static final ForgeConfigSpec.BooleanValue FAST_LADDER_CHECK;
     private static final ForgeConfigSpec.BooleanValue FAST_UNOBSERVED_TRACKING;
@@ -83,7 +84,7 @@ public final class FasterEntityConfig {
             .define("fastEntityLookup", true);
         FAST_ENTITY_BROADPHASE = b
             .comment(
-                "实体区块段内宽相索引：把 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周 1 格 padding（10×10×10 = 1000 桶），",
+                "实体区块段内宽相索引：把 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周各 1 个子格 padding（10×10×10 = 1000 桶），",
                 "实体按碰撞箱加入覆盖的子格；桶数组只在区块段实体数超过 8 时延迟分配，稀疏段零额外内存；",
                 "小范围查询（AABB 覆盖 ≤32 个子格）只扫描相关子格并内联相交判定，按插入顺序还原结果；",
                 "超大实体单独列表，大范围查询或存在非 Entity 外部存入时回退原始列表。"
@@ -111,6 +112,14 @@ public final class FasterEntityConfig {
                 "保持 Cursor3D 顺序与全部判定条件与原版一致；spark 中 computeNext 曾占服务器线程约 5%~6%。"
             )
             .define("fastBlockCollisions", true);
+        FAST_BLOCK_RAYCAST = b
+            .comment(
+                "方块射线检测快速路径（BlockGetter.clip）：原版对射线穿过的每个方块（包括空气）都计算方块形状与流体形状并做裁剪，",
+                "而视线检测（LivingEntity.hasLineOfSight）等每 tick 大量调用的射线绝大部分是空气格；",
+                "这里保持相同的 DDA 步进、命中优先级与 miss 结果：空气格（isAir 且流体为空）直接跳过，空形状不再调用 clip；",
+                "服务端 Level 还直读 LevelChunkSection（hasOnlyAir 段整段跳过），省去每格两次区块/调色板查找。关闭后走原版等价逻辑。"
+            )
+            .define("fastBlockRaycast", true);
         FAST_FLUID_CHECK = b
             .comment(
                 "实体流体扫描快速路径：updateFluidHeightAndDoFluidPushing 每 tick 对 AABB 逐格取 FluidState；",
@@ -240,6 +249,10 @@ public final class FasterEntityConfig {
 
     public static boolean fastBlockCollisions() {
         return !SPEC.isLoaded() || FAST_BLOCK_COLLISIONS.get();
+    }
+
+    public static boolean fastBlockRaycast() {
+        return !SPEC.isLoaded() || FAST_BLOCK_RAYCAST.get();
     }
 
     public static boolean fastFluidCheck() {

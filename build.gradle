@@ -66,6 +66,10 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // 注解处理器生成 refmap：把 @Inject(method="...") 的 official 名翻译成 SRG 名
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // 纯逻辑单元测试（不启动游戏，只覆盖排序/宽相打包/暂存数组等确定性算法）
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
 }
 
 mixin {
@@ -90,6 +94,14 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
+    }
 }
 
 jar {
