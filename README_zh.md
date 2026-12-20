@@ -96,8 +96,8 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **区块段内 2 格宽相索引**（`EntitySectionMixin` + `EntityBroadphaseState`，`ai.fastEntityBroadphase`，toggle `broadphase`）：
   - 每个 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周 1 格 padding，共 10×10×10 = 1000 桶（6×4 bit 打包局部子格范围）；桶数组只在区块段实体数首次超过 8 时分配，稀疏段零额外内存。
   - 桶 / oversized 列表直接存 `EntityBroadphaseState`（带 `entity` 与当前 `box` 引用）；移动/尺寸变化经 `Entity.setBoundingBox` TAIL 同步。
-  - 小范围查询（覆盖 ≤32 格）扫描相关子格：查询 AABB 六边界提升局部变量并内联严格 `<` / `>` 相交判定；多子格用查询时间戳去重；按 `order` 用混合排序（n ≤ 17 插入，更大三数取中快排）还原 `allInstances` / `byClass` 顺序；`BroadphaseScratch` 按区块段复用。
-  - 大范围查询或实体少的段（先判 `indexedCount <= 8`）回退原始列表；`foreignAccessCount` 替代每查询 `storage.size()` 虚调用；`indexedCount` 与 `storage` 不一致时回退；诊断属性 `-Dfasterentity.bpVerify=true` 逐查询对照原版顺序。
+  - 小范围查询（AABB 覆盖 ≤32 个子格）扫描相关子格：查询 AABB 六边界提升局部变量并内联严格 `<` / `>` 相交判定；多子格用查询时间戳去重；按 `order` 用混合排序（n ≤ 17 插入，更大三数取中快排）还原 `allInstances` / `byClass` 顺序；`BroadphaseScratch` 按区块段复用。
+  - 大范围查询、稀疏段（`indexedCount <= 8`）或存在非 `Entity` 外部存入（`foreignAccessCount != 0`）回退原始列表；诊断属性 `-Dfasterentity.bpVerify=true` 逐查询对照原版顺序。
 - **原始列表直读**（`ai.fastEntityLookup`）：`EntitySection.getEntities` 直接遍历 `ClassInstanceMultiMap` 内部 `allInstances` / `byClass` 列表，绕过 Guava 包装迭代器；`EntityTypeTest.forClass(...)` 跳过逐实体 `tryCast`。
 - **`EntitySectionStorage` 直接坐标查表**：小范围 AABB 直接按坐标查 `sections` 哈希表（单 section 查询一次查表，空表直接返回），遍历顺序与原版一致（x 升序、同 x 内 sectionKey 升序）；大范围查询（如整维度 ±3e7 扫描）改为遍历已加载段、筛选并按 sectionKey 排序访问，修复原坐标立方循环导致的分钟级卡死。
 - **`Level` 区块直映缓存**（`LevelMixin` + `ServerChunkCacheMixin`，`ai.fastChunkLookup`）：`Level.getChunk(int,int,ChunkStatus,boolean)` HEAD 的 128 槽直接映射缓存（服务端主线程、`ChunkStatus.FULL`、非 null；槽位 `(x*31+z*17)&127`，槽内 key/tick/`ChunkAccess`）；命中跳过 `getChunkSource` 调用与 map 查找，tick 不同自动失效。`ServerChunkCacheMixin` 保留同 tick `Long2ObjectOpenHashMap` 作为兜底。
@@ -125,7 +125,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | `ai.brainOptimization` | `true` | Brain 行为扁平缓存/运行位图/记忆条件缓存/过期记忆追踪/传感器排序/视线容量/POI 掩码 |
 | `ai.fastEntityDataAccess` | `true` | `SynchedEntityData` 热读跳过读写锁 |
 | `ai.fastEntityLookup` | `true` | `EntitySection` 原始列表直读、`forClass` 跳过 `tryCast`、`EntitySectionStorage` 直接坐标查表与大范围查询优化 |
-| `ai.fastEntityBroadphase` | `true` | 区块段内 2 格宽相网格（延迟分桶/状态桶/混合排序；大范围或不一致回退原始列表） |
+| `ai.fastEntityBroadphase` | `true` | 区块段内 2 格宽相网格（延迟分桶/状态桶/混合排序；大范围、稀疏或存在外部存入时回退原始列表） |
 | `ai.fastChunkLookup` | `true` | `Level.getChunk` 128 槽直映缓存 + `ServerChunkCache` 同 tick map 兜底 |
 | `ai.fastEntityBlockCache` | `true` | 实体 `getOnPos` / `getBlockStateOn*` 同 tick 方块缓存 |
 | `ai.fastBlockCollisions` | `true` | `BlockCollisions` 快速遍历 / 空段跳过 / type2 跳过 / 整方块形状缓存 |

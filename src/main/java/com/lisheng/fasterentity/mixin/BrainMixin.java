@@ -35,17 +35,20 @@ import java.util.Set;
  *       （TreeMap&lt;优先级, HashMap&lt;Activity, LinkedHashSet&lt;BehaviorControl&gt;&gt;&gt;）按原有遍历顺序拍平成
  *       {@code Activity[] + BehaviorControl[][]} 与一个全量 {@code BehaviorControl[]}。每 tick 的
  *       {@code startEachNonRunningBehavior} / {@code tickEachRunningBehavior} 不再逐生物创建嵌套
- *       Map/Set 迭代器，只做数组遍历。行为表结构变化（addActivity 系列 / removeAllBehaviors / copyFromBuilder）时标脏重建。</li>
+ *       Map/Set 迭代器；{@code startEachNonRunningBehavior} 只遍历当前激活活动的分组。行为表结构变化
+ *       （addActivity 系列 / removeAllBehaviors / copyFromBuilder）时标脏重建。</li>
  *   <li><b>运行中行为零分配遍历</b>：原版 {@code tickEachRunningBehavior} 每 tick 调 {@code getRunningBehaviors()}
- *       新建 ObjectArrayList；这里直接扫描扁平数组，只对 RUNNING 行为调用 {@code tickOrStop}。</li>
- *   <li><b>过期记忆追踪</b>（参考 26.3 的 MemorySlot 思路，不改原版 memories 结构）：
- *       原版 {@code forgetOutdatedMemories} 每 tick 遍历整张 memories map 并解包每个 Optional；
- *       这里只跟踪带 TTL 的记忆，永久记忆（TTL=MAX，tick 本为空操作）直接跳过。索引项会校验
- *       memories 当前值仍是同一实例，防止外部直接改写导致误擦除。</li>
+ *       新建 ObjectArrayList；这里用 {@code long[]} 位图记录 RUNNING 行为，按 allBehaviors 下标升序只对 RUNNING 行为调用 {@code tickOrStop}。</li>
+ *   <li><b>IdentityHashMap 记忆表与过期记忆追踪</b>（参考 26.3 的 MemorySlot 思路）：
+ *       Brain 构造完成后把 {@code memories} 替换为 {@code IdentityHashMap}（MemoryModuleType 按枚举身份比较）；
+ *       原版 {@code forgetOutdatedMemories} 每 tick 遍历整张 memories map 并解包每个 Optional，这里只跟踪带 TTL 的记忆，
+ *       永久记忆（TTL=MAX，tick 本为空操作）直接跳过。索引项会校验 memories 当前值仍是同一实例，防止外部直接改写导致误擦除。</li>
+ *   <li><b>记忆版本号</b>：任一记忆写入/清空/过期擦除时递增，供 {@link BehaviorMixin} 的 {@code hasRequiredMemories} 条件缓存失效。</li>
  * </ol>
  *
- * <p>同时实现 {@link BrainDuck}：有行为表/传感器的 Brain 生物不走异步寻路（避免
- * {@code MoveToTargetSink} 把挂起寻路误判为不可达而清除 WALK_TARGET）。
+ * <p>同时实现 {@link BrainDuck}：向异步寻路提供「是否有行为表/传感器」判断与记忆版本号。
+ * 有行为表/传感器的 Brain 生物默认回退同步寻路，仅 {@code MoveToTargetSink} 在
+ * {@code asyncPathfinding.brainMoveTo} 开启时通过等待协议走异步（见 {@link MoveToTargetSinkMixin}）。
  */
 @Mixin(value = Brain.class, priority = 1100)
 public abstract class BrainMixin implements BrainDuck {

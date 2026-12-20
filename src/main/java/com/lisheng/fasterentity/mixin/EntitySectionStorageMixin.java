@@ -21,6 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 实体挤压（pushEntities）等每 tick 调用上千次，spark 显示该遍历自身占服务器线程约 3%~5%。
  *
  * <p>这里改为直接按坐标做紧凑的多层循环查 {@code sections} 哈希表，只访问 AABB 范围内的区块段。
+ * 单区块段查询只查一次表；大范围查询（覆盖维度超过 32×16×32 区块段或总量超过 4096）改为遍历已加载段、
+ * 筛选后按 sectionKey 排序访问，避免原版按方块坐标立方循环或逐列扫描在整维度包围盒上卡死主线程。
  * 遍历顺序与原版完全一致：x 有符号升序；同一 x 内按 sectionKey 升序（z 位模式升序、再 y 位模式升序：
  * 非负坐标在前，负坐标升序排在后面）。
  *

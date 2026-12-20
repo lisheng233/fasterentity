@@ -29,7 +29,7 @@ import java.util.List;
  *   <li>直接用 {@code entity.blockPosition()} 计算 section 坐标并与 {@code lastSectionPos} 的 x/y/z 比较，
  *       只有真的跨区块段时才分配新的 {@code SectionPos} 并调用 {@code updatePlayers}；</li>
  *   <li>用 {@code ChunkPos.asLong(sx, sz)} 直接得到 chunk key（不分配 ChunkPos）；</li>
- *   <li>同一 tick 内缓存上一次 chunk 的 {@code inEntityTickingRange} 结果（实体 id 通常按空间相邻分配，命中率高）。</li>
+ *   <li>同一 tick 内用 16 槽直接映射缓存 {@code inEntityTickingRange} 结果（槽位 (sx*5+sz)&15，实体通常空间相邻，命中率高）。</li>
  * </ul>
  * 与 {@code ServerEntityMixin} 的无观察者跳过共同由 {@code ai.fastUnobservedTracking}（toggle tracking）控制；
  * 关闭时原版 {@code tick()} 照常执行。

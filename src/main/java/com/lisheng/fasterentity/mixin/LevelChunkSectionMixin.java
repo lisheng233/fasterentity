@@ -14,10 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 区块段流体存在性缓存：{@code Entity.updateFluidHeightAndDoFluidPushing} 每 tick 对每个实体的 AABB 逐格调用
- * {@code level.getFluidState}；在绝大多数无水区域完全是浪费。这里在 {@link LevelChunkSection} 上缓存
- * 「调色板中是否存在流体状态非空的方块」（{@link #maybeHas} 只遍历调色板条目，开销很小），
- * 方块变更（{@code setBlockState}）或网络 read 时失效。供 {@code EntityMixin} 的流体扫描快速路径使用。
+ * 区块段调色板缓存（按需计算 {@link #maybeHas}，方块变更或网络 read 时失效）：
+ * <ul>
+ *   <li><b>流体存在性</b>：{@code Entity.updateFluidHeightAndDoFluidPushing} 每 tick 对每个实体的 AABB 逐格调用
+ *       {@code level.getFluidState}，无水区域完全是浪费；缓存「调色板中是否存在流体状态非空的方块」，
+ *       供 {@code EntityMixin} 的流体扫描快速路径使用；</li>
+ *   <li><b>MOVING_PISTON 存在性</b>：{@code BlockCollisions} 的 type2 格（两个轴在扫描边界上）只接受能碰撞的
+ *       {@code MOVING_PISTON}；缓存「调色板中是否含 MOVING_PISTON」，不含时整段跳过 type2 格的方块读取。</li>
+ * </ul>
  */
 @Mixin(value = LevelChunkSection.class, priority = 1100)
 public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDuck {

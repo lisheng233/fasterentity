@@ -15,8 +15,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>两条主线：
  * <ul>
- *   <li><b>多线程</b>：区块段快照 + 工作线程池异步寻路（{@code async} 包）；</li>
- *   <li><b>算法优化</b>：零分配 A* 评估器、GoalSelector 数组化调度、Brain 运行行为无分配遍历、可选的视线缓存。</li>
+ *   <li><b>多线程</b>：区块段快照 + 工作线程池异步寻路（{@code async} 包，支持地面、飞行与 Brain MoveToTargetSink）；</li>
+ *   <li><b>算法优化</b>：零分配 A* 评估器、GoalSelector 调度、Brain 行为与传感器、实体宽相索引与查询、
+ *       区块缓存、碰撞/流体/梯子检测、实体追踪与同步、可选的视线跨 tick 缓存。</li>
  * </ul>
  *
  * @author lisheng233, deepseek
@@ -33,7 +34,7 @@ public class FasterEntity {
         FeatureFlags.applyConfig();
     }
 
-    /** 配置加载/重载或手动 reload 后调用：同步运行期开关并输出一次生效状态。 */
+    /** 配置加载/重载事件后调用：同步运行期开关并输出一次生效状态。 */
     public static void onConfigChanged(String trigger) {
         FeatureFlags.applyConfig();
         if (!FeatureFlags.logStartupStatus) {
@@ -64,8 +65,8 @@ public class FasterEntity {
             FeatureFlags.asyncMaxPendingTasks,
             FeatureFlags.asyncVerifyAlways);
         if (FeatureFlags.asyncPathfinding) {
-            LOGGER.info("[fasterentity] 异步寻路已启用：工作线程池 {} 线程；大脑生物、非原版寻路器、世界边界附近、"
-                + "大半径/大快照/满队列请求自动回退原版同步寻路", FeatureFlags.resolveWorkerThreads());
+            LOGGER.info("[fasterentity] 异步寻路已启用：工作线程池 {} 线程；Brain 生物仅 MoveToTargetSink 走异步，"
+                + "其它 Brain 行为、非原版寻路器、世界边界附近、大半径/大快照/满队列请求自动回退原版同步寻路", FeatureFlags.resolveWorkerThreads());
         } else {
             LOGGER.info("[fasterentity] 异步寻路关闭：全部寻路走原版同步实现；算法优化项仍按上方开关生效");
         }

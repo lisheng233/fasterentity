@@ -24,7 +24,8 @@ import java.util.function.Supplier;
  * <ul>
  *   <li>遍历 availableGoals 改为遍历按需重建的缓存数组，去掉每 tick 的 LinkedHashSet 迭代器；</li>
  *   <li>lockedFlags 改用 4 格数组（Flag 只有 MOVE/LOOK/JUMP/TARGET 四个），去掉 EnumMap.entrySet().iterator() 与 getOrDefault；</li>
- *   <li>flag 冲突检查用 4 次 EnumSet.contains 合成位掩码，不分配迭代器；</li>
+ *   <li>flag 冲突检查使用 Goal 上缓存的 4 位标志位掩码（{@link GoalMixin}，{@code setFlags} 标脏）与 4 格锁数组的位掩码判断，
+ *       不分配迭代器；只在真正占用槽位时写回 {@code lockedFlags}；</li>
  *   <li>保留原版 profiler 节点名（goalCleanup / goalUpdate / goalTick）与判断顺序。</li>
  * </ul>
  * 关闭配置项 {@code ai.goalSelectorOptimization} 时原版方法照常执行。

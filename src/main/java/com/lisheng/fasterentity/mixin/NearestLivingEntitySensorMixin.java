@@ -20,7 +20,8 @@ import java.util.List;
 /**
  * Brain 传感器算法优化：{@link NearestLivingEntitySensor#doTick} 原版会用
  * {@code Comparator.comparingDouble(body::distanceToSqr)} 排序附近活体，n 个实体约产生 n·log n 次
- * 距离计算与虚方法调用。这里改为先算 n 个距离、再用稳定归并排序（结果与原版 TimSort 完全一致），
+ * 距离计算与虚方法调用。这里改为先算 n 个距离，再交给 {@link EntityDistanceSorter} 做稳定排序
+ * （n &gt; 64 用 LSD 基数排序、n ≤ 64 用插入排序，n ≤ 16 仍走原版排序；结果与原版 TimSort 完全一致），
  * 排序临时数组按线程复用。
  *
  * <p>由 {@code ai.brainOptimization} 控制；关闭时原版方法照常执行。

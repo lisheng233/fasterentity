@@ -52,18 +52,19 @@ public final class FasterEntityConfig {
         GOAL_SELECTOR_OPTIMIZATION = b
             .comment(
                 "GoalSelector 算法优化：用缓存数组替代 LinkedHashSet 迭代器，",
-                "用 4 格数组 + 位掩码替代 EnumMap/EnumSet 查找，语义与原版一致。"
+                "用 4 格锁数组 + 位掩码替代 EnumMap/EnumSet 查找，Goal 标志位用 4 位掩码缓存（setFlags 标脏），语义与原版一致。"
             )
             .define("goalSelectorOptimization", true);
         BRAIN_OPTIMIZATION = b
             .comment(
                 "Brain 算法优化（村民 / 猪灵 / 监守者等大脑生物）：",
-                "1) tickEachRunningBehavior 直接遍历行为表并只 tick RUNNING 行为，去掉每 tick 的 ArrayList 分配；",
-                "2) forgetOutdatedMemories 只追踪带 TTL 的记忆（参考 26.3 MemorySlot 思路，不改原版 memories 结构），",
-                "   永久记忆直接跳过 tick/解包/回写开销；",
-                "3) NearestLivingEntitySensor 先算一次距离再稳定归并排序，避免 n·log n 次 distanceToSqr 虚调用；",
-                "4) NearestVisibleLivingEntities 的视线缓存初始容量限制为最多 16，避免按整个实体列表预分配大哈希表；",
-                "5) PoiManager.getInChunk 按区块缓存非空 POI 区块段位掩码，跳过空 y 段（村民 AcquirePoi 等扫描）。"
+                "1) 行为表按活动扁平化缓存 + 运行行为 long[] 位图，只遍历当前激活活动分组并只 tick RUNNING 行为，",
+                "   去掉每 tick 的嵌套迭代器与 ArrayList 分配；",
+                "2) 记忆表替换为 IdentityHashMap，过期记忆只追踪带 TTL 的条目，永久记忆直接跳过；",
+                "3) Behavior.hasRequiredMemories 按「实体身份 + 记忆版本」缓存，避免同一 tick 重复检查记忆条件；",
+                "4) NearestLivingEntitySensor 先算一次距离再稳定基数排序/插入排序，避免 n·log n 次 distanceToSqr 虚调用；",
+                "5) NearestVisibleLivingEntities 的视线缓存初始容量限制为最多 16，避免按整个实体列表预分配大哈希表；",
+                "6) PoiManager.getInChunk 按区块缓存非空 POI 区块段位掩码，跳过空 y 段；SecondaryPoiSensor 空列表短路。"
             )
             .define("brainOptimization", true);
         FAST_ENTITY_DATA_ACCESS = b
@@ -82,16 +83,18 @@ public final class FasterEntityConfig {
             .define("fastEntityLookup", true);
         FAST_ENTITY_BROADPHASE = b
             .comment(
-                "实体区块段内宽相索引：把 16³ 区块段划分为 4 格一格的 6×6×6 网格（含 1 格 padding），",
-                "实体按碰撞箱加入覆盖的子格；小范围实体查询（碰撞/挤压/小范围 AABB）只扫描相关子格并按插入顺序返回，",
-                "超大实体单独列表，大范围查询（传感器）仍走原始列表；索引数量与 storage 不一致时自动回退原始列表。"
+                "实体区块段内宽相索引：把 16³ 区块段划分为 8×8×8 个 2 格子格 + 四周 1 格 padding（10×10×10 = 1000 桶），",
+                "实体按碰撞箱加入覆盖的子格；桶数组只在区块段实体数超过 8 时延迟分配，稀疏段零额外内存；",
+                "小范围查询（AABB 覆盖 ≤32 个子格）只扫描相关子格并内联相交判定，按插入顺序还原结果；",
+                "超大实体单独列表，大范围查询或存在非 Entity 外部存入时回退原始列表。"
             )
             .define("fastEntityBroadphase", true);
         FAST_CHUNK_LOOKUP = b
             .comment(
-                "ServerChunkCache.getChunk 主线程 FULL 区块同 tick 缓存：原版仅 4 槽 lastChunk 缓冲，",
-                "高速 AI/寻路/碰撞每 tick 反复查询同一批区块；缓存按 gameTime 失效，仅缓存主线程非 null FULL 区块，",
-                "tick 内方块更新仍实时可见；关闭后完全走原版。"
+                "Level.getChunk(int,int,ChunkStatus,boolean) 主线程 FULL 区块直映缓存：原版仅 4 槽 lastChunk 缓冲，",
+                "高速 AI/寻路/碰撞每 tick 反复查询同一批区块；这里用 128 槽直接映射缓存（槽位 (x*31+z*17)&127，",
+                "按 gameTime 失效），命中跳过 getChunkSource 调用与哈希查找；ServerChunkCache 另保留同 tick map 缓存作为兜底。",
+                "仅缓存主线程非 null FULL 区块，tick 内方块更新仍实时可见；关闭后完全走原版。"
             )
             .define("fastChunkLookup", true);
         FAST_ENTITY_BLOCK_CACHE = b
@@ -103,7 +106,8 @@ public final class FasterEntityConfig {
             .define("fastEntityBlockCache", true);
         FAST_BLOCK_COLLISIONS = b
             .comment(
-                "BlockCollisions 快速遍历：实体移动碰撞扫描时提前跳过空气方块、空碰撞形状不构造位移形状，",
+                "BlockCollisions 快速遍历：显式 x→y→z 坐标循环替代 Cursor3D 运算，空区块/空区块段整段跳过，直读 LevelChunkSection；",
+                "type2 格在区块段调色板不含 MOVING_PISTON 时直接跳过，pos.set 延迟到快速拒绝之后，整方块碰撞形状走线程本地缓存。",
                 "保持 Cursor3D 顺序与全部判定条件与原版一致；spark 中 computeNext 曾占服务器线程约 5%~6%。"
             )
             .define("fastBlockCollisions", true);
@@ -118,7 +122,7 @@ public final class FasterEntityConfig {
             .comment(
                 "LivingEntity.onClimbable() 同 tick 结果缓存：Forge 默认 fullBoundingBoxLadders 每次调用都遍历碰撞箱内方块",
                 "并做 CLIMBABLE 标签查询，而 onClimbable 会被 isPushable/aiStep 每 tick 多次触发；",
-                "按 tickCount + blockPosition + 碰撞箱方块范围缓存结果，命中时与未命中副作用一致，旁观者走原版。"
+                "按 tickCount + blockPosition 引用 + AABB 引用缓存结果，命中时与未命中副作用一致，旁观者走原版。"
             )
             .define("fastLadderCheck", true);
         FAST_UNOBSERVED_TRACKING = b
@@ -144,7 +148,7 @@ public final class FasterEntityConfig {
         ASYNC_PATHFINDING = b
             .comment(
                 "异步寻路总开关。仅接管：主线程、服务端、原版 WalkNodeEvaluator / FlyNodeEvaluator + PathFinder、",
-                "非大脑生物（Brain 有行为表的生物走同步，避免 MoveToTargetSink 目标被提前清除）、",
+                "未适配的 Brain 行为（brainMoveTo 开启时 MoveToTargetSink 走异步等待协议，其它 Brain 行为回退同步）、",
                 "世界边界安全距离内、搜索半径不超过 maxRadius、快照区块段数不超过 maxSnapshotSections 的请求。",
                 "其余情况一律原版同步寻路；单次请求失败（无路可走）返回 null，与原版一致。",
                 "注意：调用方第一次调用 createPath 会得到 null，结果在后续 tick 到达；",
@@ -161,7 +165,7 @@ public final class FasterEntityConfig {
         ASYNC_THREADS = b
             .comment(
                 "寻路工作线程数。0 = 自动：clamp(可用核心数 / 2, 1, 4)。范围 0..32。",
-                "修改后重载配置或执行 /fasterentity reload 时生效。"
+                "修改后需重启或触发配置重载才会重建线程池；游戏内 /fasterentity toggle 仅临时切换运行期开关，不写回配置文件。"
             )
             .defineInRange("threads", 0, 0, 32);
         ASYNC_MAX_RADIUS = b
