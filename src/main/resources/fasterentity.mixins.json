@@ -25,6 +25,7 @@
     "LevelMixin",
     "LivingEntityMixin",
     "MoveToTargetSinkMixin",
+    "NearestItemSensorMixin",
     "NearestLivingEntitySensorMixin",
     "NearestVisibleLivingEntitiesMixin",
     "PathFinderAccessor",
@@ -32,9 +33,9 @@
     "PoiManagerMixin",
     "SecondaryPoiSensorMixin",
     "SectionStorageAccessor",
+    "SensingMixin",
     "ServerChunkCacheMixin",
     "ServerEntityMixin",
-    "SensingMixin",
     "SwimNodeEvaluatorAccessor",
     "TrackedEntityMixin",
     "YieldJobSiteMixin"

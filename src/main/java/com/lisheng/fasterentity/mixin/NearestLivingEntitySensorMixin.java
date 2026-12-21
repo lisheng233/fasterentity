@@ -48,6 +48,9 @@ public abstract class NearestLivingEntitySensorMixin {
     @Shadow
     protected abstract int radiusY();
 
+    /** 按上轮结果自适应的结果列表初始容量（每个 Brain 拥有独立 Sensor 实例）。 */
+    @org.spongepowered.asm.mixin.Unique private int fasterentity$initialCapacity = 64;
+
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static boolean fasterentity$collectLivingFast(ServerLevel level, AABB area, LivingEntity body,
                                                           List<LivingEntity> out) {
@@ -79,7 +82,7 @@ public abstract class NearestLivingEntitySensorMixin {
         AABB area = body.getBoundingBox().inflate((double) radiusXZ, (double) radiusY, (double) radiusXZ);
         List<LivingEntity> entities = null;
         if (FeatureFlags.fastEntityLookup || FeatureFlags.fastEntityBroadphase) {
-            entities = new ArrayList<>(32);
+            entities = new ArrayList<>(this.fasterentity$initialCapacity);
             if (!fasterentity$collectLivingFast(level, area, body, entities)) {
                 entities = null;
             }
@@ -104,6 +107,7 @@ public abstract class NearestLivingEntitySensorMixin {
                     + " body=" + body.getId() + " area=" + area));
         }
         EntityDistanceSorter.sortByDistanceSquared(entities, body);
+        this.fasterentity$initialCapacity = Math.max(32, Math.min(1024, entities.size() + 16));
 
         Brain<?> brain = body.getBrain();
         brain.setMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES, entities);

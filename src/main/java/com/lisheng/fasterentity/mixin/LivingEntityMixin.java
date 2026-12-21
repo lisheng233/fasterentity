@@ -1,10 +1,14 @@
 package com.lisheng.fasterentity.mixin;
 
+import com.lisheng.fasterentity.ai.LadderStateCache;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForgeConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -58,7 +62,7 @@ public abstract class LivingEntityMixin {
             cir.setReturnValue(this.fasterentity$climbResult);
             return;
         }
-        Optional<BlockPos> ladderPos = CommonHooks.isLivingOnLadder(self.getInBlockState(), self.level(), bp, self);
+        Optional<BlockPos> ladderPos = fasterentity$isLivingOnLadder(self, bp);
         boolean result = ladderPos.isPresent();
         if (result) {
             this.lastClimbablePos = ladderPos;
@@ -69,5 +73,45 @@ public abstract class LivingEntityMixin {
         this.fasterentity$climbResult = result;
         this.fasterentity$climbFound = ladderPos;
         cir.setReturnValue(result);
+    }
+
+    /**
+     * 与 1.21.1 NeoForge {@code CommonHooks.isLivingOnLadder} 等价，但对未覆写 {@code IBlockExtension.isLadder}
+     * 默认实现的方块按 BlockState 身份缓存标签结果（见 {@link LadderStateCache}），并复用 MutableBlockPos。
+     */
+    @Unique
+    private static Optional<BlockPos> fasterentity$isLivingOnLadder(LivingEntity entity, BlockPos pos) {
+        Level level = entity.level();
+        if (!NeoForgeConfig.SERVER.fullBoundingBoxLadders.get()) {
+            BlockState state = entity.getInBlockState();
+            if (LadderStateCache.isStateOnly(state.getBlock())) {
+                return LadderStateCache.isClimbable(state) ? Optional.of(pos) : Optional.empty();
+            }
+            return state.isLadder(level, pos, entity) ? Optional.of(pos) : Optional.empty();
+        }
+        AABB bb = entity.getBoundingBox();
+        int minX = Mth.floor(bb.minX);
+        int minY = Mth.floor(bb.minY);
+        int minZ = Mth.floor(bb.minZ);
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
+        for (int y = minY; y < bb.maxY; y++) {
+            for (int x = minX; x < bb.maxX; x++) {
+                for (int z = minZ; z < bb.maxZ; z++) {
+                    mutable.set(x, y, z);
+                    BlockState state = level.getBlockState(mutable);
+                    if (LadderStateCache.isStateOnly(state.getBlock())) {
+                        if (LadderStateCache.isClimbable(state)) {
+                            return Optional.of(new BlockPos(x, y, z));
+                        }
+                    } else {
+                        BlockPos immutable = new BlockPos(x, y, z);
+                        if (state.isLadder(level, immutable, entity)) {
+                            return Optional.of(immutable);
+                        }
+                    }
+                }
+            }
+        }
+        return Optional.empty();
     }
 }

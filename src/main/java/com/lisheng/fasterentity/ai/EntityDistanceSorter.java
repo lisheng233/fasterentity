@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.ai;
 
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -24,7 +24,7 @@ public final class EntityDistanceSorter {
     private EntityDistanceSorter() {
     }
 
-    public static void sortByDistanceSquared(List<LivingEntity> list, LivingEntity origin) {
+    public static <T extends Entity> void sortByDistanceSquared(List<T> list, Entity origin) {
         int n = list.size();
         if (n <= 1) {
             return;
@@ -39,7 +39,7 @@ public final class EntityDistanceSorter {
         Object[] entities = scratch.entities;
         long[] keys = scratch.keys;
         for (int i = 0; i < n; i++) {
-            LivingEntity entity = list.get(i);
+            T entity = list.get(i);
             entities[i] = entity;
             // distanceToSqr 恒为非负（平方和）；非负 double 的原始位模式升序 == 数值升序
             keys[i] = Double.doubleToLongBits(origin.distanceToSqr(entity));
@@ -52,7 +52,9 @@ public final class EntityDistanceSorter {
         }
 
         for (int i = 0; i < n; i++) {
-            list.set(i, (LivingEntity) entities[i]);
+            @SuppressWarnings("unchecked")
+            T typed = (T) entities[i];
+            list.set(i, typed);
         }
     }
 

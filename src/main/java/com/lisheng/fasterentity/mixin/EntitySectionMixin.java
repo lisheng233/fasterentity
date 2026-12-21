@@ -332,6 +332,35 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         }
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    @Override
+    public void fasterentity$collectClassInBox(Class<?> clazz, AABB box, List out) {
+        Map<Class<?>, List<Object>> byClass =
+            ((ClassInstanceMultiMapAccessor) this.storage).fasterentity$byClass();
+        List<Object> list = byClass.get(clazz);
+        if (list == null) {
+            Collection<?> ignored = this.storage.find(clazz);
+            list = byClass.get(clazz);
+            if (list == null || ignored == null) {
+                return;
+            }
+        }
+        double qMinX = box.minX;
+        double qMinY = box.minY;
+        double qMinZ = box.minZ;
+        double qMaxX = box.maxX;
+        double qMaxY = box.maxY;
+        double qMaxZ = box.maxZ;
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Object raw = list.get(i);
+            AABB bb = ((EntityAccess) raw).getBoundingBox();
+            if (bb.minX < qMaxX && bb.maxX > qMinX && bb.minY < qMaxY && bb.maxY > qMinY
+                && bb.minZ < qMaxZ && bb.maxZ > qMinZ) {
+                out.add(raw);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // 宽相索引查询
     // ------------------------------------------------------------------

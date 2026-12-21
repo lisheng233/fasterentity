@@ -89,6 +89,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 - **行为记忆条件版本缓存**（`BehaviorMixin`）：`BrainMixin` 维护记忆版本号（`setMemoryInternal` / `clearMemories` / 过期擦除时递增），`Behavior#hasRequiredMemories` 按「实体身份 + 记忆版本」缓存布尔结果。
 - **IdentityHashMap 记忆表 + 过期记忆追踪**：`Brain` 构造完成后将 `memories` 替换为 `IdentityHashMap`；只追踪 `canExpire()` 的记忆，`forgetOutdatedMemories` 跳过永久记忆。
 - **最近活体传感器排序**：`NearestLivingEntitySensorMixin` 先计算 `distanceToSqr` 原始位模式 long，`EntityDistanceSorter` 用稳定 LSD 基数排序（n > 64）/ 插入排序（n ≤ 64），n ≤ 16 走原版，结果与 TimSort 完全一致（含等距顺序）。查询本身改为通过 `LevelEntityGetterAdapter` 的 `EntitySectionStorage` 直接遍历各区块段的 `byClass(LivingEntity.class)` 列表（`EntitySectionIndexDuck.fasterentity$collectLivingInBox`，内联存活/排除/AABB 过滤），省去 `getEntitiesOfClass` 的 `EntityTypeTest`、消费者 lambda 与 `EntityAccess` 接口调用，顺序与原版一致；`-Dfasterentity.sensorVerify=true` 时对照原版查询逐元素校验。
+- **物品传感器优化**（`NearestItemSensorMixin`）：直接遍历区块段 `byClass(ItemEntity.class)`（`EntitySectionIndexDuck.fasterentity$collectClassInBox`）收集范围内物品，用 `EntityDistanceSorter` 稳定排序替代 TimSort 比较器排序，过滤仍保持原版按距离升序的惰性 `wantsToPickUp / closerThan / hasLineOfSight` 顺序；`-Dfasterentity.itemSensorVerify=true` 对照原版结果。传感器结果列表按上轮规模自适应预分配，消除密集场景 `ArrayList.grow`。
 - **视线缓存容量上限**：`NearestVisibleLivingEntitiesMixin` 将初始容量限制为 `min(expectedSize, 16)`。
 - **POI 查询区块段掩码缓存**：`PoiManagerMixin` 按区块缓存非空 `PoiSection` 的 y 段位掩码；无 POI 区块一次哈希即返回空流；`setDirty(sectionKey)` 清缓存。
 - **空次要职业点短路**：`SecondaryPoiSensorMixin` 在 `secondaryPoi().isEmpty()` 时直接 `eraseMemory(SECONDARY_JOB_SITE)`。
@@ -109,7 +110,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 - **`BlockCollisions` 快速遍历**（`BlockCollisionsMixin` + `LevelChunkSectionMixin`，`ai.fastBlockCollisions`）：显式 `x → y → z` 增量循环；空 chunk / 空 section 整段跳段；缓存最近区块与 `LevelChunkSection[]` 直读；type2（两个轴在扫描边界）当前 section 调色板无 `MOVING_PISTON` 时直接跳过；延迟 `pos.set` 到快速拒绝之后；整方块结果复用线程本地 64 槽 `FullBlockShapeCache`；结果顺序与判定优先级与原版一致。
 - **`BlockGetter.clip` 射线空气短路**（`BlockGetterMixin` + `FastBlockClip`，`ai.fastBlockRaycast`，toggle `raycast`）：`clip` 是接口默认方法且 Mixin 0.8.5 接口 Mixin 不支持 `@Inject`，因此用 `@Overwrite` 委托给 `FastBlockClip`；保持原版 `traverseBlocks` 的 DDA 步进、命中优先级与 miss 结果，空气 + 空流体格直接跳过，空方块/流体形状不再调用 `clip`；对服务端 `Level` 直读 `LevelChunkSection`（缓存当前 chunk/sections、`hasOnlyAir` 段整段跳过、流体状态取同一条目的 `BlockState.getFluidState()`），省去每格两次区块与调色板读取。关闭开关时走与 `BlockGetter.clip` 等价的原版逻辑。
 - **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`）：区块段调色板缓存 `fasterentity$hasFluid()`（`setBlockState` / `read` 失效）；AABB 不分配 deflate 对象，直接按 `min + 0.001` / `max - 0.001` 换算并去重为 chunk×section 范围检查；全无流体时跳过原版 `updateFluidHeightAndDoFluidPushing` 逐方块扫描。
-- **`LivingEntity.onClimbable()` 同 tick 缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`，1.21.1 使用 `getInBlockState()`）：key = `tickCount + blockPosition 引用 + AABB 引用`（`AABB` 字段 final、`setBoundingBox` 总替换引用；`BlockPos` 不可变、跨方块才换对象）；命中直接返回并在有梯子时恢复 `lastClimbablePos`；未命中调用 `CommonHooks.isLivingOnLadder`；旁观者走原版。
+- **`LivingEntity.onClimbable()` 同 tick 缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`，1.21.1 使用 `getInBlockState()`）：key = `tickCount + blockPosition 引用 + AABB 引用`（`AABB` 字段 final、`setBoundingBox` 总替换引用；`BlockPos` 不可变、跨方块才换对象）；命中直接返回并在有梯子时恢复 `lastClimbablePos`；未命中时按 `LadderStateCache` 对采用 `IBlockExtension.isLadder` 默认实现的方块缓存 `BlockTags.CLIMBABLE` 结果（覆写的模组方块仍走原方法）并复用 MutableBlockPos，等价 `CommonHooks.isLivingOnLadder`（含 `fullBoundingBoxLadders` 开关）；旁观者走原版。
 - **实体同 tick 方块缓存**（`EntityMixin`，`ai.fastEntityBlockCache`）：`getOnPos(float)` / `getBlockStateOnLegacy` / `getBlockStateOn` 按 `tickCount + BlockPos` 缓存一次 `level.getBlockState`。
 - **追踪与同步**（`ChunkMapMixin` + `ServerEntityMixin` + `TrackedEntityMixin`，`ai.fastUnobservedTracking`）：`ChunkMap.tick` 显式注入 `tick()V` 并保留 1.21.1 的在线玩家 `updateChunkTracking` 循环，无分配地比较 `blockPosition` section 坐标与 `lastSectionPos`，16 槽缓存 `inEntityTickingRange`；无观察者且非 `ServerPlayer` 时跳过 `ServerEntity.sendChanges` 包构造（首个观察者加入前刷新 `trackedDataValues`）。
 
@@ -184,6 +185,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 - 同场同批实体交替 OFF/ON 各 3 块，每块 110 tick 稳定 + 4×1.5 s 采样；OFF 关闭全部 14 个运行期开关并设 `los=1`，ON = `resetflags`（`threads=0` 自动 12 线程）；`workerErrors=0`。
 - 测试环境：Gradle `runServer`（NeoForge 21.1.249，ModDevGradle 2.0.144，Java 21），`_test/neoforge_stress` datapack（pack_format 48，1.21.1 `active_effects` 格式）；脚本 `_test/neoforge_brain_ab.py` 与 `_test/neoforge_brain_ab.jsonl`。
 - 说明：1.21.1 为开发服（Mixin 走 Mojmap 名，无重映射）；绝对 MSPT 受宿主机频率影响，同场 OFF/ON 比例有效。
+- 第 20 轮追加：物品传感器场景（1000 村民 + 50 僵尸 + 356 个掉落物）中 `NearestItemSensor` incl 755 → **400 ms**（−47%，物品更多情况下），`SetN.probe` 205 → 105 ms，`ArrayList.grow` 退出热点；`itemSensorVerify` 2 万次检查 0 不一致。
 
 ---
 
@@ -217,7 +219,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 
 CI：`.github/workflows/build.yml` 在 GitHub Actions（Ubuntu + JDK 21）上执行 `./gradlew build`（含单元测试）并上传 jar。
 
-诊断系统属性：`-Dfasterentity.bpVerify=true`（宽相逐查询对照）、`-Dfasterentity.brainVerify=true`（Brain 位图对照）、`-Dfasterentity.behaviorVerify=true`（行为记忆条件对照）、`-Dfasterentity.raycastVerify=true`（射线裁剪逐字段对照）、`-Dfasterentity.startVerify=true`（小区域起点对照）、`-Dfasterentity.sensorVerify=true`（传感器查询对照）。
+诊断系统属性：`-Dfasterentity.bpVerify=true`（宽相逐查询对照）、`-Dfasterentity.brainVerify=true`（Brain 位图对照）、`-Dfasterentity.behaviorVerify=true`（行为记忆条件对照）、`-Dfasterentity.raycastVerify=true`（射线裁剪逐字段对照）、`-Dfasterentity.startVerify=true`（小区域起点对照）、`-Dfasterentity.sensorVerify=true`（传感器查询对照）、`-Dfasterentity.itemSensorVerify=true`（物品传感器对照）。
 
 ---
 

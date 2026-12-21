@@ -23,4 +23,7 @@ public interface EntitySectionIndexDuck {
      * 但省去 EntityTypeTest / 消费者 lambda / EntityAccess 接口调用，供 NearestLivingEntitySensor 使用。
      */
     void fasterentity$collectLivingInBox(AABB box, LivingEntity exclude, List<LivingEntity> out);
+
+    /** 按类缓存直接遍历本区块段的 clazz 实例列表，把 AABB 相交的实体按原顺序加入 out（不检查存活等谓词）。 */
+    void fasterentity$collectClassInBox(Class<?> clazz, AABB box, List out);
 }
