@@ -6,7 +6,7 @@
 
 - **Mod ID**: `fasterentity`
 - **Package**: `com.lisheng.fasterentity`
-- **Version**: 1.1.0
+- **Version**: 1.2.0
 - **Authors**: lisheng233, deepseek
 - **License**: [GPL-3.0-or-later](LICENSE)
 - **Environment**: Minecraft 1.20.1 · Forge 47.x · Java 17
@@ -166,7 +166,7 @@
 
 ---
 
-## 5. Correctness & Performance (v1.1.0)
+## 5. Correctness & Performance (v1.2.0)
 
 ### 5.1 Correctness
 
@@ -177,7 +177,7 @@
 - **Ray-cast verification**: `-Dfasterentity.raycastVerify=true` compares 400k+ `BlockGetter.clip` calls in a 20 s production 1000-zombie arena run field-by-field (type / block pos / direction / hit location / inside) against the equivalent non-short-circuit vanilla logic: mismatches=0; `/fasterentity status` shows checked / mismatches.
 - **Swim / amphibious & Brain behavior verification**: production server tank + workstation village scene (fish / dolphin / guardian / axolotl / turtle + jobless and level-2 farmer villagers + 30 composters), 40 s with `verify 100000`: `checked=1714, mismatches=0, workerErrors=0`; async submissions `walk=297 / swim=1491 / amphibious=277`, `AcquirePoi=31 / YieldJobSite=1` async requests, `brainBusy=7` (shared-navigation owner conflict fell back to sync), zero error log lines.
 
-### 5.2 End-to-End Performance (v1.1.0)
+### 5.2 End-to-End Performance (v1.2.0)
 
 | Scenario | OFF | ON | Change | Speedup |
 | --- | ---: | ---: | ---: | ---: |
@@ -213,7 +213,7 @@ Requires JDK 17 (ForgeGradle 6 on the 1.20.1 line). `gradle.properties` points `
 
 ```bash
 ./gradlew test          # pure-logic unit tests (JUnit 5: sorting / broadphase packing / scratch growth / ray clipping)
-./gradlew build         # output: build/libs/fasterentity-1.1.0.jar (reobfuscated), runs test first
+./gradlew build         # output: build/libs/fasterentity-1.2.0.jar (reobfuscated), runs test first
 ./gradlew runServer     # dev server (put eula=true into run/eula.txt on first run)
 ./gradlew runClient     # dev client
 ```

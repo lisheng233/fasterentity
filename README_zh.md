@@ -6,7 +6,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 - **Mod ID**：`fasterentity`
 - **包名**：`com.lisheng.fasterentity`
-- **版本**：1.1.0
+- **版本**：1.2.0
 - **作者**：lisheng233, deepseek
 - **许可证**：[GPL-3.0-or-later](LICENSE)
 - **环境**：Minecraft 1.20.1 · Forge 47.x · Java 17
@@ -166,7 +166,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 ---
 
-## 五、正确性验证与实测（v1.1.0）
+## 五、正确性验证与实测（v1.2.0）
 
 ### 5.1 正确性
 
@@ -177,7 +177,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **射线检测校验**：`-Dfasterentity.raycastVerify=true` 在生产服 1000 僵尸围场 20 s 中 **40 万+ 次** `BlockGetter.clip` 与不做空气跳过的原版等价实现逐字段（类型 / 方块坐标 / 方向 / 命中点 / inside）比对，mismatches=0；`/fasterentity status` 可查看 checked / mismatches。
 - **水生 / 两栖与 Brain 行为校验**：生产服自建水池 + 职业点村庄场景（鱼 / 海豚 / 守卫者 / 美西螈 / 海龟 + 无业村民与 2 级农民村民 + 30 个堆肥桶）40 s 内 `verify 100000`：`checked=1714, mismatches=0, workerErrors=0`；异步提交 `walk=297 / swim=1491 / amphibious=277`，`AcquirePoi=31 / YieldJobSite=1` 次异步请求，`brainBusy=7`（同导航归属冲突回退同步），全程无异常日志。
 
-### 5.2 端到端性能（v1.1.0）
+### 5.2 端到端性能（v1.2.0）
 
 | 场景 | OFF | ON | 变化 | 加速比 |
 | --- | ---: | ---: | ---: | ---: |
@@ -213,7 +213,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 ```bash
 ./gradlew test          # 纯逻辑单元测试（JUnit 5：排序/宽相打包/暂存扩容/射线裁剪）
-./gradlew build         # 产物 build/libs/fasterentity-1.1.0.jar（已 reobf），会先跑 test
+./gradlew build         # 产物 build/libs/fasterentity-1.2.0.jar（已 reobf），会先跑 test
 ./gradlew runServer     # 开发服务器（首次需 run/eula.txt 写入 eula=true）
 ./gradlew runClient     # 开发客户端
 ```
