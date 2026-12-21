@@ -6,7 +6,7 @@
 
 - **Mod ID**: `fasterentity`
 - **Package**: `com.lisheng.fasterentity`
-- **Version**: 1.21.1-1.2.0
+- **Version**: 1.21.1-1.2.1
 - **Authors**: lisheng233, deepseek
 - **License**: [GPL-3.0-or-later](LICENSE)
 - **Environment**: Minecraft 1.21.1 · NeoForge 21.1.x · Java 21
@@ -165,7 +165,7 @@
 
 ---
 
-## 5. Correctness & Performance (1.21.1-1.2.0)
+## 5. Correctness & Performance (1.21.1-1.2.1)
 
 ### 5.1 Correctness
 
@@ -175,7 +175,7 @@
   - Water tank + village scene (fish / dolphin / guardian / axolotl / turtle + jobless and level-2 farmer villagers + 30 composters): `checked=1529, mismatches=0, workerErrors=0`; async submissions `walk=262 / swim=1498 / amphibious=407`, `AcquirePoi=28`, zero error log lines.
 - Historical 1.20.1 verification (round17/round19) is kept under `_test/round17_result.md`, `_test/round19_result.md`.
 
-### 5.2 End-to-End Performance (1.21.1-1.2.0, NeoForge dev server, auto 12 threads)
+### 5.2 End-to-End Performance (1.21.1-1.2.1, NeoForge dev server, auto 12 threads)
 
 | Scenario | OFF | ON | Change | Speedup |
 | --- | ---: | ---: | ---: | ---: |
@@ -186,6 +186,8 @@
 - Environment: Gradle `runServer` (NeoForge 21.1.249, ModDevGradle 2.0.144, Java 21) with `_test/neoforge_stress` datapack (pack_format 48, 1.21.1 `active_effects` format); script `_test/neoforge_brain_ab.py`, raw data `_test/neoforge_brain_ab.jsonl`.
 - Note: 1.21.1 numbers are from the ModDevGradle dev server (Mojmap names, no reobf); absolute MSPT depends on host clocks, while same-run OFF/ON ratios are valid.
 - Round 20 follow-up in the item-heavy scene (1000 villagers + 50 zombies + 356 dropped items): `NearestItemSensor` incl 755 → **400 ms** (−47% with more items), `SetN.probe` 205 → 105 ms, `ArrayList.grow` dropped out of the hot list; `itemSensorVerify` 20k checks, 0 mismatches.
+- Round 21: `PlainBlockShapeCache` fast-classifies unoverridden terrain blocks as full/empty inside `BlockCollisions` while other blocks still use vanilla `getCollisionShape`; 3 new unit tests (31 total).
+- Round 22: the running-behavior bitmap in `BrainMixin` also mirrors `Behavior.Status.RUNNING`, so the start loop skips running behaviors directly from the bitmap without per-behavior `getStatus()` virtual calls; same-scene spark `startEachNonRunningBehavior` incl 5370 → **4370 ms (−18.6%)**, handler self 1595 → 225 ms; `brainVerify` 200k + `behaviorVerify` 1M checks, 0 mismatches. See `_test/neoforge_round20_result.md` / `neoforge_round21_result.md` / `neoforge_round22_result.md`.
 
 ---
 
@@ -210,7 +212,7 @@ Requires JDK 21 (NeoForge 21.1.x / ModDevGradle 2.0.144, Gradle Wrapper 9.2.1). 
 
 ```bash
 ./gradlew test          # pure-logic unit tests (JUnit 5 + NeoForge unitTest environment)
-./gradlew build         # output: build/libs/fasterentity-1.21.1-1.2.0.jar
+./gradlew build         # output: build/libs/fasterentity-1.21.1-1.2.1.jar
 ./gradlew runServer     # dev server (put eula=true into run/eula.txt on first run)
 ./gradlew runClient     # dev client
 ```

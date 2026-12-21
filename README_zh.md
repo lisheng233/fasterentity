@@ -6,7 +6,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 
 - **Mod ID**：`fasterentity`
 - **包名**：`com.lisheng.fasterentity`
-- **版本**：1.21.1-1.2.0
+- **版本**：1.21.1-1.2.1
 - **作者**：lisheng233, deepseek
 - **许可证**：[GPL-3.0-or-later](LICENSE)
 - **环境**：Minecraft 1.21.1 · NeoForge 21.1.x · Java 21
@@ -165,7 +165,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 
 ---
 
-## 五、正确性验证与实测（1.21.1-1.2.0）
+## 五、正确性验证与实测（1.21.1-1.2.1）
 
 ### 5.1 正确性
 
@@ -175,7 +175,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
   - 水池 + 村庄场景（鱼 / 海豚 / 守卫者 / 美西螈 / 海龟 + 无业/2 级农民村民 + 30 堆肥桶）：`checked=1529, mismatches=0, workerErrors=0`；异步提交 `walk=262 / swim=1498 / amphibious=407`，`AcquirePoi=28`，无异常日志。
 - 1.20.1 历史验证（round17/round19）见 `_test/round17_result.md`、`_test/round19_result.md`。
 
-### 5.2 端到端性能（1.21.1-1.2.0，NeoForge 开发服，auto 12 线程）
+### 5.2 端到端性能（1.21.1-1.2.1，NeoForge 开发服，auto 12 线程）
 
 | 场景 | OFF | ON | 变化 | 加速比 |
 | --- | ---: | ---: | ---: | ---: |
@@ -186,6 +186,8 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 - 测试环境：Gradle `runServer`（NeoForge 21.1.249，ModDevGradle 2.0.144，Java 21），`_test/neoforge_stress` datapack（pack_format 48，1.21.1 `active_effects` 格式）；脚本 `_test/neoforge_brain_ab.py` 与 `_test/neoforge_brain_ab.jsonl`。
 - 说明：1.21.1 为开发服（Mixin 走 Mojmap 名，无重映射）；绝对 MSPT 受宿主机频率影响，同场 OFF/ON 比例有效。
 - 第 20 轮追加：物品传感器场景（1000 村民 + 50 僵尸 + 356 个掉落物）中 `NearestItemSensor` incl 755 → **400 ms**（−47%，物品更多情况下），`SetN.probe` 205 → 105 ms，`ArrayList.grow` 退出热点；`itemSensorVerify` 2 万次检查 0 不一致。
+- 第 21 轮追加：`PlainBlockShapeCache` 在 `BlockCollisions` 中对未覆写形状方法的常见地形方块直接判定整方块/空形状，仍走原版 `getCollisionShape` 处理其它方块；新增 3 项单测（合计 31 项）。
+- 第 22 轮追加：`BrainMixin` 运行位图兼作 `Behavior.Status.RUNNING` 镜像，起始行为循环直接读位图跳过已运行行为，省去逐个 `getStatus()` 虚调用；同场景 spark 中 `startEachNonRunningBehavior` inclusive 5370 → **4370 ms（−18.6%）**，handler self 1595 → 225 ms；`brainVerify` 20 万次 + `behaviorVerify` 100 万次检查 0 不一致。详见 `_test/neoforge_round20_result.md` / `neoforge_round21_result.md` / `neoforge_round22_result.md`。
 
 ---
 
@@ -210,7 +212,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 
 ```bash
 ./gradlew test          # 纯逻辑单元测试（JUnit 5 + NeoForge unitTest 环境）
-./gradlew build         # 产物 build/libs/fasterentity-1.21.1-1.2.0.jar
+./gradlew build         # 产物 build/libs/fasterentity-1.21.1-1.2.1.jar
 ./gradlew runServer     # 开发服务器（首次需 run/eula.txt 写入 eula=true）
 ./gradlew runClient     # 开发客户端
 ```
