@@ -88,7 +88,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **行为表扁平缓存 + 运行行为位图**：`BrainMixin` 按活动缓存 `Activity[] + BehaviorControl[][] + BehaviorControl[]` 与分组下标索引；`startEachNonRunningBehavior` 只遍历当前激活活动的分组；`long[]` 运行位图让 `tickEachRunningBehavior` 只按位图升序调用 `tickOrStop`（顺序与原版 `getRunningBehaviors()` 一致）。
 - **行为记忆条件版本缓存**（`BehaviorMixin`）：`BrainMixin` 维护记忆版本号（`setMemoryInternal` / `clearMemories` / 过期擦除时递增），`Behavior#hasRequiredMemories` 按「实体身份 + 记忆版本」缓存布尔结果。
 - **IdentityHashMap 记忆表 + 过期记忆追踪**：`Brain` 构造完成后将 `memories` 替换为 `IdentityHashMap`；只追踪 `canExpire()` 的记忆，`forgetOutdatedMemories` 跳过永久记忆。
-- **最近活体传感器排序**：`NearestLivingEntitySensorMixin` 先计算 `distanceToSqr` 原始位模式 long，`EntityDistanceSorter` 用稳定 LSD 基数排序（n > 64）/ 插入排序（n ≤ 64），n ≤ 16 走原版，结果与 TimSort 完全一致（含等距顺序）。
+- **最近活体传感器排序**：`NearestLivingEntitySensorMixin` 先计算 `distanceToSqr` 原始位模式 long，`EntityDistanceSorter` 用稳定 LSD 基数排序（n > 64）/ 插入排序（n ≤ 64），n ≤ 16 走原版，结果与 TimSort 完全一致（含等距顺序）。查询本身改为通过 `LevelEntityGetterAdapter` 的 `EntitySectionStorage` 直接遍历各区块段的 `byClass(LivingEntity.class)` 列表（`EntitySectionIndexDuck.fasterentity$collectLivingInBox`，内联存活/排除/AABB 过滤），省去 `getEntitiesOfClass` 的 `EntityTypeTest`、消费者 lambda 与 `EntityAccess` 接口调用，顺序与原版一致；`-Dfasterentity.sensorVerify=true` 时对照原版查询逐元素校验。
 - **视线缓存容量上限**：`NearestVisibleLivingEntitiesMixin` 将初始容量限制为 `min(expectedSize, 16)`。
 - **POI 查询区块段掩码缓存**：`PoiManagerMixin` 按区块缓存非空 `PoiSection` 的 y 段位掩码；无 POI 区块一次哈希即返回空流；`setDirty(sectionKey)` 清缓存。
 - **空次要职业点短路**：`SecondaryPoiSensorMixin` 在 `secondaryPoi().isEmpty()` 时直接 `eraseMemory(SECONDARY_JOB_SITE)`。
@@ -104,6 +104,8 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **原始列表直读**（`ai.fastEntityLookup`）：`EntitySection.getEntities` 直接遍历 `ClassInstanceMultiMap` 内部 `allInstances` / `byClass` 列表，绕过 Guava 包装迭代器；`EntityTypeTest.forClass(...)` 跳过逐实体 `tryCast`。
 - **`EntitySectionStorage` 直接坐标查表**：小范围 AABB 直接按坐标查 `sections` 哈希表（单 section 查询一次查表，空表直接返回），遍历顺序与原版一致（x 升序、同 x 内 sectionKey 升序）；大范围查询（如整维度 ±3e7 扫描）改为遍历已加载段、筛选并按 sectionKey 排序访问，修复原坐标立方循环导致的分钟级卡死。
 - **`Level` 区块直映缓存**（`LevelMixin` + `ServerChunkCacheMixin`，`ai.fastChunkLookup`）：`Level.getChunk(int,int,ChunkStatus,boolean)` HEAD 的 128 槽直接映射缓存（服务端主线程、`ChunkStatus.FULL`、非 null；槽位 `(x*31+z*17)&127`，槽内 key/tick/`ChunkAccess`）；命中跳过 `getChunkSource` 调用与 map 查找，tick 不同自动失效。`ServerChunkCacheMixin` 保留同 tick `Long2ObjectOpenHashMap` 作为兜底。
+- **寻路快照深拷贝缓存与小区域起点**（`PathSnapshot` + `AsyncPathManager` + `LevelChunkSectionMixin`）：主线程 256 槽 ThreadLocal 缓存按「区块段身份 + 内容版本（`setBlockState` / `read` 递增）+ gameTime」复用 `PalettedContainer.copy()` 只读副本，并按 tick 缓存区块列查询；`PathSnapshot.capture` 直接读区块列，不再为快照构造完整 `PathNavigationRegion`。`getStart()` 在生物站立且不在水中（或 Swim 评估器）时只用 ±16 小区域，其余回退完整区域；`-Dfasterentity.startVerify=true` 对比两者起点节点与 `MobPathProfile`。异步寻路挂起等待/回退分支也不再构造目标集副本，只在提交时复制。
+- **`collisionExtendsVertically` 状态缓存**（`CollisionExtendsCache` + `EntityMixin`）：方块类未覆写 Forge 默认实现（仅取决于 BlockState 的 FENCES/WALLS/FenceGateBlock 判定）时，`Entity.getOnPos` 按实体最后一次 BlockState 身份缓存布尔结果；覆写了该方法的模组方块始终调用原方法。
 - **`BlockCollisions` 快速遍历**（`BlockCollisionsMixin` + `LevelChunkSectionMixin`，`ai.fastBlockCollisions`）：显式 `x → y → z` 增量循环；空 chunk / 空 section 整段跳段；缓存最近区块与 `LevelChunkSection[]` 直读；type2（两个轴在扫描边界）当前 section 调色板无 `MOVING_PISTON` 时直接跳过；延迟 `pos.set` 到快速拒绝之后；整方块结果复用线程本地 64 槽 `FullBlockShapeCache`；结果顺序与判定优先级与原版一致。
 - **`BlockGetter.clip` 射线空气短路**（`BlockGetterMixin` + `FastBlockClip`，`ai.fastBlockRaycast`，toggle `raycast`）：`clip` 是接口默认方法且 Mixin 0.8.5 接口 Mixin 不支持 `@Inject`，因此用 `@Overwrite` 委托给 `FastBlockClip`；保持原版 `traverseBlocks` 的 DDA 步进、命中优先级与 miss 结果，空气 + 空流体格直接跳过，空方块/流体形状不再调用 `clip`；对服务端 `Level` 直读 `LevelChunkSection`（缓存当前 chunk/sections、`hasOnlyAir` 段整段跳过、流体状态取同一条目的 `BlockState.getFluidState()`），省去每格两次区块与调色板读取。关闭开关时走与 `BlockGetter.clip` 等价的原版逻辑。
 - **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`）：区块段调色板缓存 `fasterentity$hasFluid()`（`setBlockState` / `read` 失效）；AABB 不分配 deflate 对象，直接按 `min + 0.001` / `max - 0.001` 换算并去重为 chunk×section 范围检查；全无流体时跳过原版 `updateFluidHeightAndDoFluidPushing` 逐方块扫描。
@@ -186,6 +188,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - 模组包场景 ON 各阶段提交 507 / 1098 / 626 条飞行异步请求（16 线程，`workerErrors=0`），TPS≈20；双方 256 只 `xiesui` + 64 只 `huiwang` + 2 个 7 级 `huizai_node` 与宗门修士真实交战，存活稳定。
 - OFF 关闭全部 13 个优化开关与 `los=1`（1000 僵尸围场 3 对 ABBA 配对：OFF 26.40 → ON 11.30；Brain 场景 OFF 67.26 → ON 28.01）。
 - 1000 僵尸全开场景在最新新世界 spark profile 中约 **12~13 ms/tick**，剩余热点主要是原版/模组自身的 Goal 条件检查、`BlockCollisions`、`tryQueryIndexed`、射线检测与区块/实体 tick。
+- 第 19 轮追加优化（快照拷贝缓存/小区域起点/传感器直接扫描/`collisionExtendsVertically` 缓存/目标集延迟拷贝）在 BRAIN 1000 村民场景同场 A/B（旧 `4d6b510` vs 新，ABBA 2 对）：p50 27.45 → **24.80 ms（−9.7%）**，干净配对 avg 32.96 → **26.65 ms（−19.1%）**，`avgSnapshot` 54.6 → **38.7 µs（−29%）**；路径校验 checked=24601–25773 mismatches=0，传感器校验 3 万次 0 不一致，round17 水生/两栖+村庄 1592 条 0 不一致。详见 `_test/round19_result.md`。
 - 测试脚本与原始数据见 `_test/`：`round*_result.md`、`huizai_sect_result.md`、`hy_profiles/`、`paired_v110_result.txt` 等；宿主机波动会影响绝对值，逐节点/逐查询校验结果为准。
 
 ---

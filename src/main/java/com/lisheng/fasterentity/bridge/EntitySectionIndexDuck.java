@@ -1,6 +1,10 @@
 package com.lisheng.fasterentity.bridge;
 
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+
+import java.util.List;
 
 /** 由 {@code EntitySectionMixin} 实现：设置区块段 key、维护实体宽相索引。 */
 public interface EntitySectionIndexDuck {
@@ -12,4 +16,11 @@ public interface EntitySectionIndexDuck {
 
     /** 实体离开本区块段时调用（EntitySection.remove TAIL / 跨段移动）。 */
     void fasterentity$indexRemoveEntity(Entity entity);
+
+    /**
+     * 直接遍历本区块段按类缓存的 LivingEntity 列表，把 AABB 相交且存活的实体按原顺序加入 out。
+     * 等价于原版 {@code EntitySection.getEntities(forClass(LivingEntity.class), box, consumer)} 的过滤结果，
+     * 但省去 EntityTypeTest / 消费者 lambda / EntityAccess 接口调用，供 NearestLivingEntitySensor 使用。
+     */
+    void fasterentity$collectLivingInBox(AABB box, LivingEntity exclude, List<LivingEntity> out);
 }

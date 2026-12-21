@@ -1,18 +1,19 @@
 package com.lisheng.fasterentity.async;
 
-import com.lisheng.fasterentity.mixin.PathNavigationRegionAccessor;
+import com.lisheng.fasterentity.bridge.LevelChunkSectionFluidDuck;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Cursor3D;
+import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
-import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.material.FluidState;
@@ -24,6 +25,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -78,32 +81,42 @@ public final class PathSnapshot implements BlockGetter, CollisionGetter {
     }
 
     /**
-     * 在主线程捕获快照。
+     * 在主线程捕获快照（与 {@code PathNavigationRegion(level, center.offset(-r), center.offset(r))} 覆盖相同的区块列）。
+     *
+     * <p>同一 tick 内同一区块段的深拷贝按「区块段身份 + 内容版本 + gameTime」缓存复用：
+     * 高密度场景下每 tick 会提交几十条寻路请求，覆盖的多数区块段相同，避免重复 {@code PalettedContainer.copy()}。
+     * 任何 {@code setBlockState} / {@code read} 都会递增区块段版本使缓存失效。
      *
      * @return 快照；若需要复制的非空区块段数量超过 {@code maxSections} 则返回 null（调用方回退同步寻路）
      */
     @Nullable
-    public static PathSnapshot capture(PathNavigationRegion region, net.minecraft.world.level.Level level,
-                                       int maxSections, CollisionContext collisionContext) {
-        PathNavigationRegionAccessor accessor = (PathNavigationRegionAccessor) (Object) region;
-        ChunkAccess[][] chunks = accessor.fasterentity$chunks();
-        int chunkCountX = chunks.length;
-        int chunkCountZ = chunkCountX == 0 ? 0 : chunks[0].length;
-        int centerChunkX = accessor.fasterentity$centerChunkX();
-        int centerChunkZ = accessor.fasterentity$centerChunkZ();
+    public static PathSnapshot capture(Level level, BlockPos center, int radius, int maxSections,
+                                       CollisionContext collisionContext) {
+        BlockPos min = center.offset(-radius, -radius, -radius);
+        BlockPos max = center.offset(radius, radius, radius);
+        int centerChunkX = SectionPos.blockToSectionCoord(min.getX());
+        int centerChunkZ = SectionPos.blockToSectionCoord(min.getZ());
+        int endChunkX = SectionPos.blockToSectionCoord(max.getX());
+        int endChunkZ = SectionPos.blockToSectionCoord(max.getZ());
+        int chunkCountX = endChunkX - centerChunkX + 1;
+        int chunkCountZ = endChunkZ - centerChunkZ + 1;
 
         int minSection = level.getMinSection();
         int sectionCount = level.getSectionsCount();
         int minBuildHeight = level.getMinBuildHeight();
         int height = level.getHeight();
+        long gameTime = level.getGameTime();
 
         PalettedContainer<BlockState>[][][] sections =
             (PalettedContainer<BlockState>[][][]) new PalettedContainer[chunkCountX][chunkCountZ][sectionCount];
 
+        CopyCache cache = COPY_CACHE.get();
+        cache.begin(level);
+
         int copied = 0;
         for (int cx = 0; cx < chunkCountX; cx++) {
             for (int cz = 0; cz < chunkCountZ; cz++) {
-                ChunkAccess chunk = chunks[cx][cz];
+                LevelChunk chunk = cache.chunkAt(level, centerChunkX + cx, centerChunkZ + cz, gameTime);
                 if (chunk == null) {
                     continue;
                 }
@@ -117,8 +130,8 @@ public final class PathSnapshot implements BlockGetter, CollisionGetter {
                     if (++copied > maxSections) {
                         return null;
                     }
-                    // PalettedContainer#copy() 深拷贝 palette + BitStorage；之后只读，线程安全
-                    sections[cx][cz][i] = section.getStates().copy();
+                    // 同一 tick 内相同（区块段 + 内容版本）复用只读深拷贝；之后工作线程只读
+                    sections[cx][cz][i] = cache.copyOf(section, gameTime);
                 }
             }
         }
@@ -126,6 +139,65 @@ public final class PathSnapshot implements BlockGetter, CollisionGetter {
         return new PathSnapshot(centerChunkX, centerChunkZ, chunkCountX, chunkCountZ,
             minSection, sectionCount, minBuildHeight, height, level.getWorldBorder(), sections, copied, collisionContext);
     }
+
+    /** 主线程按 (区块段身份, 内容版本, gameTime) 复用深拷贝的调色板容器（只读共享）。 */
+    private static final class CopyCache {
+        private static final int SIZE = 256;
+        private static final int MASK = SIZE - 1;
+
+        private final LevelChunkSection[] sections = new LevelChunkSection[SIZE];
+        private final int[] versions = new int[SIZE];
+        private final long[] ticks = new long[SIZE];
+        @SuppressWarnings("rawtypes")
+        private final PalettedContainer[] copies = new PalettedContainer[SIZE];
+        // 同一 tick 内已加载区块列缓存（实体 tick 阶段区块可见性不变；跨 tick 自动失效）
+        private final long[] chunkKeys = new long[SIZE];
+        private final long[] chunkTicks = new long[SIZE];
+        private final LevelChunk[] chunks = new LevelChunk[SIZE];
+        private WeakReference<Level> levelRef;
+
+        void begin(Level level) {
+            Level previous = this.levelRef == null ? null : this.levelRef.get();
+            if (previous != level) {
+                Arrays.fill(this.sections, null);
+                Arrays.fill(this.chunks, null);
+                this.levelRef = new WeakReference<>(level);
+            }
+        }
+
+        LevelChunk chunkAt(Level level, int chunkX, int chunkZ, long gameTime) {
+            long key = net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ);
+            int slot = (int) (((key ^ (key >>> 32)) * 0x9E3779B97F4A7C15L) >>> 56);
+            if (this.chunks[slot] != null && this.chunkKeys[slot] == key && this.chunkTicks[slot] == gameTime) {
+                return this.chunks[slot];
+            }
+            LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
+            if (chunk != null) {
+                this.chunks[slot] = chunk;
+                this.chunkKeys[slot] = key;
+                this.chunkTicks[slot] = gameTime;
+            }
+            return chunk;
+        }
+
+        @SuppressWarnings("unchecked")
+        PalettedContainer<BlockState> copyOf(LevelChunkSection section, long gameTime) {
+            int slot = (System.identityHashCode(section) * 0x9E3779B9) >>> (32 - 8);
+            slot &= MASK;
+            int version = ((LevelChunkSectionFluidDuck) (Object) section).fasterentity$contentVersion();
+            if (this.sections[slot] == section && this.versions[slot] == version && this.ticks[slot] == gameTime) {
+                return (PalettedContainer<BlockState>) this.copies[slot];
+            }
+            PalettedContainer<BlockState> copy = section.getStates().copy();
+            this.sections[slot] = section;
+            this.versions[slot] = version;
+            this.ticks[slot] = gameTime;
+            this.copies[slot] = copy;
+            return copy;
+        }
+    }
+
+    private static final ThreadLocal<CopyCache> COPY_CACHE = ThreadLocal.withInitial(CopyCache::new);
 
     /** 已复制的非空区块段数量（用于统计）。 */
     public int copiedSections() {

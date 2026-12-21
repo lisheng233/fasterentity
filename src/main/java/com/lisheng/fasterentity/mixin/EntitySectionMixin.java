@@ -298,6 +298,40 @@ public abstract class EntitySectionMixin implements EntitySectionIndexDuck {
         }
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    @Override
+    public void fasterentity$collectLivingInBox(AABB box, net.minecraft.world.entity.LivingEntity exclude,
+                                                List<net.minecraft.world.entity.LivingEntity> out) {
+        Map<Class<?>, List<Object>> byClass =
+            ((ClassInstanceMultiMapAccessor) this.storage).fasterentity$byClass();
+        List<Object> list = byClass.get(net.minecraft.world.entity.LivingEntity.class);
+        if (list == null) {
+            // 与原版 find() 一致：首次按 LivingEntity 查询时构建按类缓存
+            Collection<?> ignored = this.storage.find(net.minecraft.world.entity.LivingEntity.class);
+            list = byClass.get(net.minecraft.world.entity.LivingEntity.class);
+            if (list == null || ignored == null) {
+                return;
+            }
+        }
+        double qMinX = box.minX;
+        double qMinY = box.minY;
+        double qMinZ = box.minZ;
+        double qMaxX = box.maxX;
+        double qMaxY = box.maxY;
+        double qMaxZ = box.maxZ;
+        for (int i = 0, n = list.size(); i < n; i++) {
+            net.minecraft.world.entity.LivingEntity living = (net.minecraft.world.entity.LivingEntity) list.get(i);
+            if (living == exclude || !living.isAlive()) {
+                continue;
+            }
+            AABB bb = living.getBoundingBox();
+            if (bb.minX < qMaxX && bb.maxX > qMinX && bb.minY < qMaxY && bb.maxY > qMinY
+                && bb.minZ < qMaxZ && bb.maxZ > qMinZ) {
+                out.add(living);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // 宽相索引查询
     // ------------------------------------------------------------------

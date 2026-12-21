@@ -50,6 +50,9 @@ public final class AsyncPathManager {
 
     private static final int MAX_TARGETS = 64;
     private static final AtomicLong ERROR_LOGS = new AtomicLong();
+    /** -Dfasterentity.startVerify=true：对比小区域起点与完整区域起点的节点/参数。 */
+    private static final boolean START_VERIFY = Boolean.getBoolean("fasterentity.startVerify");
+    private static final AtomicLong START_MISMATCHES = new AtomicLong();
 
     private AsyncPathManager() {
     }
@@ -88,7 +91,6 @@ public final class AsyncPathManager {
         }
 
         long nowGameTime = level.getGameTime();
-        Set<BlockPos> targetsCopy = Collections.unmodifiableSet(new LinkedHashSet<>(targets));
 
         // ---- 处理挂起请求 ----
         AsyncPathRequest pending = duck.fasterentity$getPending();
@@ -100,12 +102,12 @@ public final class AsyncPathManager {
                     // 挂起请求属于其它已适配 Brain 行为（或对方是普通请求）：不抢占、不取消，本次回退同步，
                     // 避免多个行为共享同一导航时互相覆盖挂起请求。
                     PathStats.fallbackBrainBusy.incrementAndGet();
-                    return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+                    return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
                 }
                 // 同一 Brain 行为：静态目标、非自动应用；只接受完全相同目标的已完成结果，
                 // 目标或形状变化立即替换请求，避免把旧目标的路径用到新目标上
                 if (!pending.sameShape(reachRange, above, followRange, maxVisitedMultiplier)
-                    || !pending.targetsExactly(targetsCopy)) {
+                    || !pending.targetsExactly(targets)) {
                     pending.cancel();
                     PathStats.superseded.incrementAndGet();
                     duck.fasterentity$setPending(null);
@@ -125,7 +127,7 @@ public final class AsyncPathManager {
                     return result;
                 }
             } else if (pending.sameShape(reachRange, above, followRange, maxVisitedMultiplier)) {
-                boolean exact = pending.targetsExactly(targetsCopy);
+                boolean exact = pending.targetsExactly(targets);
                 if (!pending.done) {
                     if (pending.autoApply) {
                         if (autoApply && !exact) {
@@ -190,7 +192,7 @@ public final class AsyncPathManager {
         if (!(level instanceof ServerLevel serverLevel) || serverLevel.getServer() == null
             || !serverLevel.getServer().isSameThread()) {
             PathStats.fallbackNotServerThread.incrementAndGet();
-            return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+            return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
 
         PathFinder pathFinder = duck.fasterentity$getPathFinder();
@@ -202,7 +204,7 @@ public final class AsyncPathManager {
                 && evaluatorClass != SwimNodeEvaluator.class
                 && evaluatorClass != AmphibiousNodeEvaluator.class)) {
             PathStats.fallbackNonVanilla.incrementAndGet();
-            return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+            return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
 
         Brain<?> brain = mob.getBrain();
@@ -212,17 +214,17 @@ public final class AsyncPathManager {
             // 其它直接调用 createPath 的 Brain 行为（VillagerMakeLove / PrepareRamNearestTarget / LongJumpToRandomPos）
             // 需要同步结果或对 null 有特殊处理，继续回退原版同步寻路。
             PathStats.fallbackBrainMob.incrementAndGet();
-            return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+            return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
 
         int searchRadius = (int) (followRange + (float) radius);
         if (searchRadius < 0 || searchRadius > FeatureFlags.asyncMaxRadius) {
             PathStats.fallbackRadius.incrementAndGet();
-            return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+            return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
-        if (targetsCopy.size() > MAX_TARGETS) {
+        if (targets.size() > MAX_TARGETS) {
             PathStats.fallbackOther.incrementAndGet();
-            return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+            return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
 
         BlockPos mobPos = mob.blockPosition();
@@ -230,72 +232,108 @@ public final class AsyncPathManager {
         if (border.getDistanceToBorder((double) mobPos.getX() + 0.5D, (double) mobPos.getZ() + 0.5D)
             < (double) searchRadius + 8.0D) {
             PathStats.fallbackBorder.incrementAndGet();
-            return fallbackSync(duck, targetsCopy, radius, above, reachRange, followRange, maxVisitedMultiplier);
+            return fallbackSync(duck, targets, radius, above, reachRange, followRange, maxVisitedMultiplier);
         }
 
         // ---- 构建区域并捕获快照（主线程）----
         BlockPos center = above ? mob.blockPosition().above() : mob.blockPosition();
-        PathNavigationRegion region = new PathNavigationRegion(level,
-            center.offset(-searchRadius, -searchRadius, -searchRadius),
-            center.offset(searchRadius, searchRadius, searchRadius));
 
         long snapStart = System.nanoTime();
         PathSnapshot snapshot;
         try {
-            snapshot = PathSnapshot.capture(region, level, FeatureFlags.asyncMaxSnapshotSections,
+            snapshot = PathSnapshot.capture(level, center, searchRadius, FeatureFlags.asyncMaxSnapshotSections,
                 SnapshotCollisionContext.capture(mob));
         } catch (Throwable t) {
             logError("捕获寻路快照", t);
             PathStats.fallbackOther.incrementAndGet();
-            return runVanilla(duck, region, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
+            return runVanilla(duck, makeRegion(level, center, searchRadius), targets, followRange, reachRange, maxVisitedMultiplier);
         }
         PathStats.snapshotNanos.addAndGet(System.nanoTime() - snapStart);
         PathStats.snapshotRequests.incrementAndGet();
         if (snapshot == null) {
             PathStats.fallbackSections.incrementAndGet();
-            return runVanilla(duck, region, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
+            return runVanilla(duck, makeRegion(level, center, searchRadius), targets, followRange, reachRange, maxVisitedMultiplier);
         }
         PathStats.snapshotSections.addAndGet(snapshot.copiedSections());
 
         // ---- 主线程用原版 NodeEvaluator（Walk/Fly/Swim/Amphibious）取起点节点 + 捕获生物参数 ----
+        // getStart 只查询生物脚下附近少量方块：站立且不在水中时（或 Swim 评估器不查询方块）用 ±16 的小区域，
+        // 避免为起点构造覆盖整个搜索半径的 PathNavigationRegion；其它情况退回完整区域。
+        boolean smallStart = evaluatorClass == SwimNodeEvaluator.class
+            || (mob.onGround() && !mob.isInWater());
         Node start;
         MobPathProfile profile;
         try {
-            nodeEvaluator.prepare(region, mob);
-            try {
-                start = nodeEvaluator.getStart();
-                profile = start == null ? null : MobPathProfile.capture(mob, nodeEvaluator);
-            } finally {
-                nodeEvaluator.done();
+            if (START_VERIFY && smallStart) {
+                Node fullStart;
+                MobPathProfile fullProfile = null;
+                try {
+                    PathNavigationRegion fullRegion = makeRegion(level, center, searchRadius);
+                    nodeEvaluator.prepare(fullRegion, mob);
+                    try {
+                        fullStart = nodeEvaluator.getStart();
+                        if (fullStart != null) {
+                            fullProfile = MobPathProfile.capture(mob, nodeEvaluator);
+                        }
+                    } finally {
+                        nodeEvaluator.done();
+                    }
+                } catch (Throwable t) {
+                    fullStart = null;
+                    logError("起点校验（完整区域）", t);
+                }
+                PathNavigationRegion startRegion = makeRegion(level, center, Math.min(searchRadius, 16));
+                nodeEvaluator.prepare(startRegion, mob);
+                try {
+                    start = nodeEvaluator.getStart();
+                    profile = start == null ? null : MobPathProfile.capture(mob, nodeEvaluator);
+                } finally {
+                    nodeEvaluator.done();
+                }
+                verifyStart(fullStart, fullProfile, start, profile, mob);
+            } else {
+                PathNavigationRegion startRegion = makeRegion(level, center,
+                    smallStart ? Math.min(searchRadius, 16) : searchRadius);
+                nodeEvaluator.prepare(startRegion, mob);
+                try {
+                    start = nodeEvaluator.getStart();
+                    profile = start == null ? null : MobPathProfile.capture(mob, nodeEvaluator);
+                } finally {
+                    nodeEvaluator.done();
+                }
             }
         } catch (Throwable t) {
             logError("捕获生物寻路参数", t);
             PathStats.fallbackOther.incrementAndGet();
-            return runVanilla(duck, region, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
+            return runVanilla(duck, makeRegion(level, center, searchRadius), targets, followRange, reachRange, maxVisitedMultiplier);
         }
         if (start == null) {
             // 原版 PathFinder.findPath 在 getStart()==null 时直接返回 null
             return null;
         }
 
+        // 仅在真正提交时才复制目标集（等待/回退路径不再每 tick 分配 LinkedHashSet）
+        Set<BlockPos> targetSet = Collections.unmodifiableSet(new LinkedHashSet<>(targets));
+        List<BlockPos> targetPositions = new ArrayList<>(targetSet);
+
         // ---- 校验模式：提交前在主线程同步算一遍原版路径，之后逐节点比对 ----
         boolean verifyThis = shouldVerify();
         Path expected = null;
         if (verifyThis) {
-            expected = pathFinder.findPath(region, mob, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
+            PathNavigationRegion verifyRegion = makeRegion(level, center, searchRadius);
+            expected = pathFinder.findPath(verifyRegion, mob, targetSet, followRange, reachRange, maxVisitedMultiplier);
         }
 
         // ---- 组请求并提交工作线程 ----
-        List<BlockPos> targetPositions = new ArrayList<>(targetsCopy);
         long submitGameTime = level.getGameTime();
-        AsyncPathRequest request = new AsyncPathRequest(duck, targetPositions, targetsCopy,
+        AsyncPathRequest request = new AsyncPathRequest(duck, targetPositions, targetSet,
             reachRange, above, followRange, maxVisitedMultiplier, autoApply, submitGameTime, verifyThis, expected,
             brainOwner);
         int maxVisitedNodes = ((PathFinderAccessor) pathFinder).fasterentity$maxVisitedNodes();
         boolean submitted = AsyncPathExecutor.submit(request, snapshot, profile, start, maxVisitedNodes);
         if (!submitted) {
             PathStats.fallbackQueue.incrementAndGet();
-            return runVanilla(duck, region, targetsCopy, followRange, reachRange, maxVisitedMultiplier);
+            return runVanilla(duck, makeRegion(level, center, searchRadius), targets, followRange, reachRange, maxVisitedMultiplier);
         }
         PathStats.submitted.incrementAndGet();
         if (evaluatorClass == SwimNodeEvaluator.class) {
@@ -369,6 +407,78 @@ public final class AsyncPathManager {
     // ------------------------------------------------------------------
     // 内部工具
     // ------------------------------------------------------------------
+
+    private static PathNavigationRegion makeRegion(Level level, BlockPos center, int radius) {
+        return new PathNavigationRegion(level,
+            center.offset(-radius, -radius, -radius),
+            center.offset(radius, radius, radius));
+    }
+
+    private static boolean sameStart(@org.jetbrains.annotations.Nullable Node a,
+                                     @org.jetbrains.annotations.Nullable Node b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        return a.x == b.x && a.y == b.y && a.z == b.z && a.type == b.type
+            && Float.compare(a.costMalus, b.costMalus) == 0;
+    }
+
+    private static boolean sameProfile(@org.jetbrains.annotations.Nullable MobPathProfile a,
+                                       @org.jetbrains.annotations.Nullable MobPathProfile b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.kind != b.kind || a.allowBreaching != b.allowBreaching
+            || a.prefersShallowSwimming != b.prefersShallowSwimming
+            || a.canFloat != b.canFloat || a.canOpenDoors != b.canOpenDoors
+            || a.canPassDoors != b.canPassDoors || a.canWalkOverFences != b.canWalkOverFences
+            || a.entityWidth != b.entityWidth || a.entityHeight != b.entityHeight
+            || a.entityDepth != b.entityDepth || a.maxFallDistance != b.maxFallDistance
+            || a.seaLevel != b.seaLevel
+            || Float.compare(a.bbWidth, b.bbWidth) != 0 || Float.compare(a.bbHeight, b.bbHeight) != 0
+            || Float.compare(a.stepHeight, b.stepHeight) != 0 || Float.compare(a.jumpHeight, b.jumpHeight) != 0) {
+            return false;
+        }
+        int count = a.typeCount();
+        if (count != b.typeCount()) {
+            return false;
+        }
+        for (int i = 0; i < count; i++) {
+            if (Float.compare(a.malusAt(i), b.malusAt(i)) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void verifyStart(@org.jetbrains.annotations.Nullable Node expectedStart,
+                                    @org.jetbrains.annotations.Nullable MobPathProfile expectedProfile,
+                                    @org.jetbrains.annotations.Nullable Node actualStart,
+                                    @org.jetbrains.annotations.Nullable MobPathProfile actualProfile, Mob mob) {
+        if (sameStart(expectedStart, actualStart) && sameProfile(expectedProfile, actualProfile)) {
+            return;
+        }
+        long n = START_MISMATCHES.incrementAndGet();
+        if (n <= 5 || n % 100 == 0) {
+            FasterEntity.LOGGER.error("[fasterentity] 起点区域校验不一致: mob={} expectedStart={} actualStart={} "
+                    + "expectedProfile={} actualProfile={} (累计 {})",
+                mob, describeStart(expectedStart), describeStart(actualStart),
+                expectedProfile == null ? "null" : expectedProfile.kind, actualProfile == null ? "null" : actualProfile.kind, n);
+        }
+    }
+
+    private static String describeStart(@org.jetbrains.annotations.Nullable Node node) {
+        if (node == null) {
+            return "null";
+        }
+        return "(" + node.x + "," + node.y + "," + node.z + ",type=" + node.type + ",malus=" + node.costMalus + ")";
+    }
 
     @Nullable
     private static Path fallbackSync(PathNavigationDuck duck, Set<BlockPos> targets,

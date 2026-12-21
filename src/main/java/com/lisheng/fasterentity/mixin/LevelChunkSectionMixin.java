@@ -30,6 +30,8 @@ public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDu
     @Unique private byte fasterentity$fluidPresence;
     /** 0 = 未计算，1 = 无 MOVING_PISTON，2 = 含 MOVING_PISTON。 */
     @Unique private byte fasterentity$movingPistonPresence;
+    /** 内容版本号：方块变更或 read 时递增（寻路快照拷贝缓存用）。 */
+    @Unique private int fasterentity$contentVersion;
 
     @Shadow
     public abstract boolean maybeHas(java.util.function.Predicate<BlockState> predicate);
@@ -40,12 +42,19 @@ public abstract class LevelChunkSectionMixin implements LevelChunkSectionFluidDu
                                                CallbackInfoReturnable<BlockState> cir) {
         this.fasterentity$fluidPresence = 0;
         this.fasterentity$movingPistonPresence = 0;
+        this.fasterentity$contentVersion++;
     }
 
     @Inject(method = "read(Lnet/minecraft/network/FriendlyByteBuf;)V", at = @At("HEAD"))
     private void fasterentity$invalidateOnRead(FriendlyByteBuf buf, CallbackInfo ci) {
         this.fasterentity$fluidPresence = 0;
         this.fasterentity$movingPistonPresence = 0;
+        this.fasterentity$contentVersion++;
+    }
+
+    @Override
+    public int fasterentity$contentVersion() {
+        return this.fasterentity$contentVersion;
     }
 
     @Override

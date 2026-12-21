@@ -1,5 +1,6 @@
 package com.lisheng.fasterentity.mixin;
 
+import com.lisheng.fasterentity.ai.CollisionExtendsCache;
 import com.lisheng.fasterentity.ai.EntityBroadphaseState;
 import com.lisheng.fasterentity.bridge.EntityIndexDuck;
 import com.lisheng.fasterentity.bridge.EntitySectionIndexDuck;
@@ -44,6 +45,10 @@ public abstract class EntityMixin implements EntityIndexDuck {
     @Unique private BlockPos fasterentity$cachedStatePos;
     @Unique private BlockState fasterentity$cachedState;
     @Unique private int fasterentity$cachedStateTick = Integer.MIN_VALUE;
+    // ---- collisionExtendsVertically 状态缓存（仅默认实现的状态无关方块）----
+    @Unique private BlockState fasterentity$extendsState;
+    @Unique private boolean fasterentity$extendsValue;
+    @Unique private boolean fasterentity$extendsCacheable;
 
     @Override
     public EntityBroadphaseState fasterentity$bpGetState() {
@@ -94,6 +99,20 @@ public abstract class EntityMixin implements EntityIndexDuck {
         return state;
     }
 
+    @Unique
+    private boolean fasterentity$collisionExtendsVertically(BlockState state, BlockPos pos) {
+        if (state == this.fasterentity$extendsState && this.fasterentity$extendsCacheable) {
+            return this.fasterentity$extendsValue;
+        }
+        Entity self = (Entity) (Object) this;
+        boolean value = state.collisionExtendsVertically(self.level(), pos, self);
+        boolean cacheable = CollisionExtendsCache.isStateOnly(state.getBlock());
+        this.fasterentity$extendsCacheable = cacheable;
+        this.fasterentity$extendsState = cacheable ? state : null;
+        this.fasterentity$extendsValue = value;
+        return value;
+    }
+
     @Inject(method = "getOnPos(F)Lnet/minecraft/core/BlockPos;", at = @At("HEAD"), cancellable = true)
     private void fasterentity$getOnPosCached(float offset, CallbackInfoReturnable<BlockPos> cir) {
         if (!FeatureFlags.fastEntityBlockCache) {
@@ -107,7 +126,7 @@ public abstract class EntityMixin implements EntityIndexDuck {
                 return;
             }
             BlockState state = this.fasterentity$getCachedBlockState(blockpos);
-            if (!((double) offset <= 0.5D) || !state.collisionExtendsVertically(self.level(), blockpos, self)) {
+            if (!((double) offset <= 0.5D) || !this.fasterentity$collisionExtendsVertically(state, blockpos)) {
                 cir.setReturnValue(blockpos.atY(Mth.floor(self.position().y - (double) offset)));
             } else {
                 cir.setReturnValue(blockpos);

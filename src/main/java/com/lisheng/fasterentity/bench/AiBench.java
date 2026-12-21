@@ -76,7 +76,7 @@ public final class AiBench {
         SnapshotCollisionContext collisionContext = SnapshotCollisionContext.capture(mob);
         for (int i = 0; i < snaps; i++) {
             long t0 = System.nanoTime();
-            snapshot = PathSnapshot.capture(region, level, 2048, collisionContext);
+            snapshot = PathSnapshot.capture(level, center, r, 2048, collisionContext);
             snapTotal += System.nanoTime() - t0;
             if (snapshot == null) {
                 break;

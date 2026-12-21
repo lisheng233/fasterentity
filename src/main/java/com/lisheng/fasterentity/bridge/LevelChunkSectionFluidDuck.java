@@ -7,4 +7,7 @@ public interface LevelChunkSectionFluidDuck {
 
     /** 该区块段调色板是否含 {@code MOVING_PISTON}（没有时 BlockCollisions 可直接跳过 edge 型格子）。 */
     boolean fasterentity$hasMovingPiston();
+
+    /** 区块段内容版本号：setBlockState / read 时递增，供寻路快照拷贝缓存判断是否可复用。 */
+    int fasterentity$contentVersion();
 }
