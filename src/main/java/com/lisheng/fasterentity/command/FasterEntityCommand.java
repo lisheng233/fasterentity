@@ -13,9 +13,10 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 import java.util.Arrays;
 import java.util.List;
@@ -24,7 +25,7 @@ import java.util.Locale;
 /**
  * {@code /fasterentity <status|stats|verify|pathbench|perf|toggle|resetflags>}，需要权限等级 2。
  */
-@Mod.EventBusSubscriber(modid = FasterEntity.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = FasterEntity.MODID)
 public final class FasterEntityCommand {
 
     private FasterEntityCommand() {
@@ -64,9 +65,6 @@ public final class FasterEntityCommand {
                 .then(Commands.literal("brain")
                     .then(Commands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> toggleBrain(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("data")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleData(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
                 .then(Commands.literal("lookup")
                     .then(Commands.argument("enabled", BoolArgumentType.bool())
                         .executes(ctx -> toggleLookup(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
@@ -103,9 +101,9 @@ public final class FasterEntityCommand {
     private static int status(CommandSourceStack source) {
         send(source, "=== FasterEntity 状态 ===");
         send(source, String.format(Locale.ROOT,
-            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s brainBehaviors=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastBlockRaycast=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
+            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s brainBehaviors=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastBlockRaycast=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
             FeatureFlags.asyncPathfinding, FeatureFlags.goalSelectorOptimization,
-            FeatureFlags.brainOptimization, FeatureFlags.asyncBrainMoveTo, FeatureFlags.asyncBrainBehaviors, FeatureFlags.fastEntityDataAccess,
+            FeatureFlags.brainOptimization, FeatureFlags.asyncBrainMoveTo, FeatureFlags.asyncBrainBehaviors,
             FeatureFlags.fastEntityLookup, FeatureFlags.fastEntityBroadphase, FeatureFlags.fastChunkLookup,
             FeatureFlags.fastEntityBlockCache, FeatureFlags.fastBlockCollisions, FeatureFlags.fastBlockRaycast,
             FeatureFlags.fastFluidCheck,
@@ -199,10 +197,10 @@ public final class FasterEntityCommand {
 
     private static int perf(CommandSourceStack source) {
         MinecraftServer server = source.getServer();
-        long[] times = server.tickTimes;
+        long[] times = server.getTickTimesNanos();
         long[] copy = Arrays.copyOf(times, times.length);
         Arrays.sort(copy);
-        double avgMs = server.getAverageTickTime();
+        double avgMs = server.getAverageTickTimeNanos() / 1_000_000.0D;
         double p50Ms = copy[copy.length / 2] / 1_000_000.0D;
         double p95Ms = copy[(int) Math.min(copy.length - 1, Math.floor(copy.length * 0.95D))] / 1_000_000.0D;
         double maxMs = copy[copy.length - 1] / 1_000_000.0D;
@@ -210,7 +208,7 @@ public final class FasterEntityCommand {
         send(source, String.format(Locale.ROOT,
             "== 服务器 tick 性能（最近 100 tick）== tickCount=%d avg=%.2f ms p50=%.2f ms p95=%.2f ms max=%.2f ms ~TPS=%.2f",
             server.getTickCount(), avgMs, p50Ms, p95Ms, maxMs, tps));
-        send(source, "提示：/fasterentity toggle <async|brainMoveTo|brainBehaviors|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|raycast|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
+        send(source, "提示：/fasterentity toggle <async|brainMoveTo|brainBehaviors|goal|brain|lookup|broadphase|chunk|blockcache|collision|raycast|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
         return 1;
     }
 
@@ -241,12 +239,6 @@ public final class FasterEntityCommand {
     private static int toggleBrain(CommandSourceStack source, boolean enabled) {
         FeatureFlags.brainOptimization = enabled;
         send(source, "brainOptimization = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleData(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastEntityDataAccess = enabled;
-        send(source, "fastEntityDataAccess = " + enabled + "（运行期生效）");
         return 1;
     }
 

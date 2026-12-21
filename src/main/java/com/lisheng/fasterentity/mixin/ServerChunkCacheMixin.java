@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -40,7 +40,7 @@ public abstract class ServerChunkCacheMixin {
     @Unique private Long2ObjectOpenHashMap<ChunkAccess> fasterentity$fullChunkCache;
     @Unique private long fasterentity$fullChunkCacheTick = Long.MIN_VALUE;
 
-    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
         at = @At("HEAD"), cancellable = true)
     private void fasterentity$beforeGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
                                          CallbackInfoReturnable<ChunkAccess> cir) {
@@ -64,7 +64,7 @@ public abstract class ServerChunkCacheMixin {
         }
     }
 
-    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
         at = @At("RETURN"))
     private void fasterentity$afterGetChunk(int chunkX, int chunkZ, ChunkStatus status, boolean load,
                                         CallbackInfoReturnable<ChunkAccess> cir) {

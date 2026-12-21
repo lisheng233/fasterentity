@@ -22,7 +22,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.function.Predicate;
 
 /**
  * 实体侧优化：
@@ -73,9 +72,9 @@ public abstract class EntityMixin implements EntityIndexDuck {
         }
     }
 
-    @Inject(method = "updateFluidHeightAndDoFluidPushing(Ljava/util/function/Predicate;)V",
-        at = @At("HEAD"), cancellable = true, remap = false)
-    private void fasterentity$skipFluidScanWhenDry(Predicate<?> shouldUpdate, CallbackInfo ci) {
+    @Inject(method = "updateFluidHeightAndDoFluidPushing()V",
+        at = @At("HEAD"), cancellable = true)
+    private void fasterentity$skipFluidScanWhenDry(CallbackInfo ci) {
         if (!FeatureFlags.fastFluidCheck) {
             return;
         }

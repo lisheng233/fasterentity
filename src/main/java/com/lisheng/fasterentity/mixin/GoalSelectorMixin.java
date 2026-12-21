@@ -20,7 +20,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * GoalSelector 算法优化（语义对齐原版 1.20.1）：
+ * GoalSelector 算法优化（语义对齐原版 1.21.1）：
  * <ul>
  *   <li>遍历 availableGoals 改为遍历按需重建的缓存数组，去掉每 tick 的 LinkedHashSet 迭代器；</li>
  *   <li>lockedFlags 改用 4 格数组（Flag 只有 MOVE/LOOK/JUMP/TARGET 四个），去掉 EnumMap.entrySet().iterator() 与 getOrDefault；</li>

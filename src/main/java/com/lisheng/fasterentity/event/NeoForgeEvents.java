@@ -3,17 +3,18 @@ package com.lisheng.fasterentity.event;
 import com.lisheng.fasterentity.FasterEntity;
 import com.lisheng.fasterentity.async.AsyncPathExecutor;
 import com.lisheng.fasterentity.diag.PathStats;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 /**
- * Forge 总线：服务器停止时关闭寻路工作线程池（下次提交会自动重建，单机重开存档不会残留旧线程）。
+ * NeoForge 游戏总线：服务器停止时关闭寻路工作线程池（下次提交会自动重建，单机重开存档不会残留旧线程）。
  */
-@Mod.EventBusSubscriber(modid = FasterEntity.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class ForgeEvents {
+@EventBusSubscriber(modid = FasterEntity.MODID)
+public final class NeoForgeEvents {
 
-    private ForgeEvents() {
+    private NeoForgeEvents() {
     }
 
     @SubscribeEvent

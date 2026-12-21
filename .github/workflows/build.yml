@@ -2,7 +2,7 @@ name: Build & Test
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, '1.21.1' ]
   pull_request:
 
 permissions:
@@ -16,11 +16,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -28,10 +28,9 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      # gradle.properties 里的 org.gradle.java.home 是本机 Windows 路径，CI 用 -D 覆盖为 runner 的 JDK 17；
-      # build 任务依赖 test，会先跑 JUnit 5 纯逻辑单元测试再打 jar（含 reobf）。
+      # build 任务依赖 test，会先跑 JUnit 5 纯逻辑单元测试（NeoForge unitTest 环境）再打 jar。
       - name: Unit tests & build
-        run: ./gradlew build --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
+        run: ./gradlew build --no-daemon
 
       - name: Upload mod jar
         uses: actions/upload-artifact@v4

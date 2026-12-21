@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 /**
  * 方块射线检测（{@code BlockGetter.clip(ClipContext)}）快速路径。
  *
- * <p>1.20.1 的 {@code clip} 是 {@link BlockGetter} 的默认方法，Mixin 0.8.5 不支持在接口 Mixin 中做
+ * <p>1.21.1 的 {@code clip} 是 {@link BlockGetter} 的默认方法，Mixin 0.8.5 不支持在接口 Mixin 中做
  * {@code @Inject}（{@code MixinApplicatorInterface} 会禁用注入），因此这里用 {@code @Overwrite} 替换该默认方法，
  * 把实现委托给 {@link FastBlockClip}：保持 DDA 步进与命中判定与原版逐条一致，只对「空气 + 空流体」格短路，
  * 跳过原版对空气格也要做的方块形状/流体形状查询与两次 {@code clip} 调用；对服务端 {@code Level} 还会直读

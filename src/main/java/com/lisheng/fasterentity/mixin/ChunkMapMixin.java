@@ -51,8 +51,12 @@ public abstract class ChunkMapMixin {
             return;
         }
         ChunkMapAccessor accessor = (ChunkMapAccessor) (Object) this;
-        List<ServerPlayer> changedPlayers = new ArrayList<>();
         List<ServerPlayer> players = accessor.fasterentity$level().players();
+        // 1.21.1 ChunkMap.tick() 先为每个在线玩家更新区块追踪视图，必须在取消原版 tick 前一并保留
+        for (int i = 0; i < players.size(); i++) {
+            accessor.fasterentity$updateChunkTracking(players.get(i));
+        }
+        List<ServerPlayer> changedPlayers = new ArrayList<>();
         DistanceManager distanceManager = ((ChunkMap) (Object) this).getDistanceManager();
         long[] tickingKeys = this.fasterentity$tickingKeys;
         boolean[] tickingValues = this.fasterentity$tickingValues;

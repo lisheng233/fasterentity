@@ -14,7 +14,6 @@ public final class FeatureFlags {
 
     public static volatile boolean goalSelectorOptimization = true;
     public static volatile boolean brainOptimization = true;
-    public static volatile boolean fastEntityDataAccess = true;
     public static volatile boolean fastEntityLookup = true;
     public static volatile boolean fastEntityBroadphase = true;
     public static volatile boolean fastChunkLookup = true;
@@ -45,7 +44,6 @@ public final class FeatureFlags {
 
         goalSelectorOptimization = FasterEntityConfig.goalSelectorOptimization();
         brainOptimization = FasterEntityConfig.brainOptimization();
-        fastEntityDataAccess = FasterEntityConfig.fastEntityDataAccess();
         fastEntityLookup = FasterEntityConfig.fastEntityLookup();
         fastEntityBroadphase = FasterEntityConfig.fastEntityBroadphase();
         fastChunkLookup = FasterEntityConfig.fastChunkLookup();

@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * FasterEntity 配置（config/fasterentity-common.toml）。
@@ -10,36 +10,35 @@ import net.minecraftforge.common.ForgeConfigSpec;
  */
 public final class FasterEntityConfig {
 
-    public static final ForgeConfigSpec SPEC;
+    public static final ModConfigSpec SPEC;
 
-    private static final ForgeConfigSpec.BooleanValue LOG_STARTUP_STATUS;
+    private static final ModConfigSpec.BooleanValue LOG_STARTUP_STATUS;
 
-    private static final ForgeConfigSpec.BooleanValue GOAL_SELECTOR_OPTIMIZATION;
-    private static final ForgeConfigSpec.BooleanValue BRAIN_OPTIMIZATION;
-    private static final ForgeConfigSpec.BooleanValue FAST_ENTITY_DATA_ACCESS;
-    private static final ForgeConfigSpec.BooleanValue FAST_ENTITY_LOOKUP;
-    private static final ForgeConfigSpec.BooleanValue FAST_ENTITY_BROADPHASE;
-    private static final ForgeConfigSpec.BooleanValue FAST_CHUNK_LOOKUP;
-    private static final ForgeConfigSpec.BooleanValue FAST_ENTITY_BLOCK_CACHE;
-    private static final ForgeConfigSpec.BooleanValue FAST_BLOCK_COLLISIONS;
-    private static final ForgeConfigSpec.BooleanValue FAST_BLOCK_RAYCAST;
-    private static final ForgeConfigSpec.BooleanValue FAST_FLUID_CHECK;
-    private static final ForgeConfigSpec.BooleanValue FAST_LADDER_CHECK;
-    private static final ForgeConfigSpec.BooleanValue FAST_UNOBSERVED_TRACKING;
-    private static final ForgeConfigSpec.IntValue LINE_OF_SIGHT_CACHE_TICKS;
+    private static final ModConfigSpec.BooleanValue GOAL_SELECTOR_OPTIMIZATION;
+    private static final ModConfigSpec.BooleanValue BRAIN_OPTIMIZATION;
+    private static final ModConfigSpec.BooleanValue FAST_ENTITY_LOOKUP;
+    private static final ModConfigSpec.BooleanValue FAST_ENTITY_BROADPHASE;
+    private static final ModConfigSpec.BooleanValue FAST_CHUNK_LOOKUP;
+    private static final ModConfigSpec.BooleanValue FAST_ENTITY_BLOCK_CACHE;
+    private static final ModConfigSpec.BooleanValue FAST_BLOCK_COLLISIONS;
+    private static final ModConfigSpec.BooleanValue FAST_BLOCK_RAYCAST;
+    private static final ModConfigSpec.BooleanValue FAST_FLUID_CHECK;
+    private static final ModConfigSpec.BooleanValue FAST_LADDER_CHECK;
+    private static final ModConfigSpec.BooleanValue FAST_UNOBSERVED_TRACKING;
+    private static final ModConfigSpec.IntValue LINE_OF_SIGHT_CACHE_TICKS;
 
-    private static final ForgeConfigSpec.BooleanValue ASYNC_PATHFINDING;
-    private static final ForgeConfigSpec.BooleanValue ASYNC_BRAIN_MOVE_TO;
-    private static final ForgeConfigSpec.BooleanValue ASYNC_BRAIN_BEHAVIORS;
-    private static final ForgeConfigSpec.IntValue ASYNC_THREADS;
-    private static final ForgeConfigSpec.IntValue ASYNC_MAX_RADIUS;
-    private static final ForgeConfigSpec.IntValue ASYNC_MAX_STALE_TICKS;
-    private static final ForgeConfigSpec.IntValue ASYNC_MAX_PENDING_TASKS;
-    private static final ForgeConfigSpec.IntValue ASYNC_MAX_SNAPSHOT_SECTIONS;
-    private static final ForgeConfigSpec.BooleanValue ASYNC_VERIFY;
+    private static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING;
+    private static final ModConfigSpec.BooleanValue ASYNC_BRAIN_MOVE_TO;
+    private static final ModConfigSpec.BooleanValue ASYNC_BRAIN_BEHAVIORS;
+    private static final ModConfigSpec.IntValue ASYNC_THREADS;
+    private static final ModConfigSpec.IntValue ASYNC_MAX_RADIUS;
+    private static final ModConfigSpec.IntValue ASYNC_MAX_STALE_TICKS;
+    private static final ModConfigSpec.IntValue ASYNC_MAX_PENDING_TASKS;
+    private static final ModConfigSpec.IntValue ASYNC_MAX_SNAPSHOT_SECTIONS;
+    private static final ModConfigSpec.BooleanValue ASYNC_VERIFY;
 
     static {
-        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
         b.comment(
             "FasterEntity —— 生物 AI 加速（多线程异步寻路 + 算法优化）。",
@@ -69,13 +68,6 @@ public final class FasterEntityConfig {
                 "6) PoiManager.getInChunk 按区块缓存非空 POI 区块段位掩码，跳过空 y 段；SecondaryPoiSensor 空列表短路。"
             )
             .define("brainOptimization", true);
-        FAST_ENTITY_DATA_ACCESS = b
-            .comment(
-                "SynchedEntityData 快速读取：跳过 getItem() 的 ReentrantReadWriteLock 读锁直接读 itemsById。",
-                "spark 在 1000 村民场景里实体数据读取的 lock/unlock 占服务器线程约 11%（Brain 每 tick 大量读写 entityData）；",
-                "服务端实体数据只在主线程读写，与 Lithium 的 data_tracker.no_locks 思路一致，语义不变。"
-            )
-            .define("fastEntityDataAccess", true);
         FAST_ENTITY_LOOKUP = b
             .comment(
                 "实体区块段查询快速路径：EntitySection.getEntities 直接遍历 ClassInstanceMultiMap 原始列表，",
@@ -130,7 +122,7 @@ public final class FasterEntityConfig {
             .define("fastFluidCheck", true);
         FAST_LADDER_CHECK = b
             .comment(
-                "LivingEntity.onClimbable() 同 tick 结果缓存：Forge 默认 fullBoundingBoxLadders 每次调用都遍历碰撞箱内方块",
+                "LivingEntity.onClimbable() 同 tick 结果缓存：NeoForge 默认 fullBoundingBoxLadders 每次调用都遍历碰撞箱内方块",
                 "并做 CLIMBABLE 标签查询，而 onClimbable 会被 isPushable/aiStep 每 tick 多次触发；",
                 "按 tickCount + blockPosition 引用 + AABB 引用缓存结果，命中时与未命中副作用一致，旁观者走原版。"
             )
@@ -235,10 +227,6 @@ public final class FasterEntityConfig {
 
     public static boolean brainOptimization() {
         return !SPEC.isLoaded() || BRAIN_OPTIMIZATION.get();
-    }
-
-    public static boolean fastEntityDataAccess() {
-        return !SPEC.isLoaded() || FAST_ENTITY_DATA_ACCESS.get();
     }
 
     public static boolean fastEntityLookup() {

@@ -1,60 +1,46 @@
 plugins {
-    id 'net.minecraftforge.gradle' version '6.0.54'
-    // FG6 不内置 Mixin 支持，显式应用 MixinGradle（仓库配置见 settings.gradle）
-    id 'org.spongepowered.mixin' version '0.7.+'
-    id 'eclipse'
-    id 'idea'
-    id 'maven-publish'
+    id 'java'
+    id 'net.neoforged.moddev' version "${moddev_version}"
 }
 
 version = mod_version
-group = mod_group_id
-archivesBaseName = mod_id
+group = 'com.lisheng.fasterentity'
+base { archivesName = 'fasterentity' }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-    copyIdeResources = true
+neoForge {
+    version = neoforge_version
 
     runs {
-        client {
-            workingDirectory project.file('runClient')
-            jvmArgs '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8'
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'info'
-            // dev 环境的 Minecraft 是 official 映射，refmap 里是 SRG 名，需要反向重映射
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            if (project.hasProperty('mixinDebug')) {
-                property 'mixin.debug.verbose', 'true'
-                property 'mixin.debug.export', 'true'
-            }
-            mods {
-                fasterentity {
-                    source sourceSets.main
-                }
-            }
-        }
-
         server {
-            workingDirectory project.file('run')
-            args '--nogui'
-            jvmArgs '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8'
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'info'
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            if (project.hasProperty('mixinDebug')) {
-                property 'mixin.debug.verbose', 'true'
-                property 'mixin.debug.export', 'true'
-            }
-            mods {
-                fasterentity {
-                    source sourceSets.main
-                }
+            server()
+            gameDirectory = file('run')
+            systemProperty 'neoforge.logging.markers', 'REGISTRIES'
+            systemProperty 'neoforge.logging.console.level', 'info'
+            // 本地验证用：FE_VERIFY_PROPS=fasterentity.raycastVerify,fasterentity.sensorVerify,... 透传系统属性
+            def verifyProps = System.getenv('FE_VERIFY_PROPS')
+            if (verifyProps != null && !verifyProps.isBlank()) {
+                verifyProps.split(',').each { k -> systemProperty k.trim(), 'true' }
             }
         }
+        client {
+            client()
+            gameDirectory = file('runClient')
+            systemProperty 'neoforge.logging.markers', 'REGISTRIES'
+            systemProperty 'neoforge.logging.console.level', 'info'
+        }
+    }
+
+    mods {
+        "fasterentity" {
+            sourceSet sourceSets.main
+        }
+    }
+
+    unitTest {
+        enable()
+        testedMod = mods.fasterentity
     }
 }
 
@@ -63,37 +49,29 @@ repositories {
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    // 注解处理器生成 refmap：把 @Inject(method="...") 的 official 名翻译成 SRG 名
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-
     // 纯逻辑单元测试（不启动游戏，只覆盖排序/宽相打包/暂存数组等确定性算法）
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
 }
 
-mixin {
-    add sourceSets.main, "${mod_id}.refmap.json"
-    // dev-run 以目录形式加载，没有 jar MANIFEST，必须由 MixinGradle 追加 --mixin.config
-    config "${mod_id}.mixins.json"
-}
-
 def replaceProperties = [
-    mod_id     : mod_id,
-    mod_name   : mod_name,
+    mod_id     : 'fasterentity',
+    mod_name   : 'FasterEntity',
     mod_version: mod_version,
-    mod_license: mod_license,
-    mod_authors: mod_authors,
+    mod_license: 'GPL-3.0-or-later',
+    mod_authors: 'lisheng233, deepseek',
+    minecraft_version: minecraft_version,
 ]
 
 processResources {
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
         expand replaceProperties
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '5000', '-Xmaxwarns', '200']
 }
 
 test {
@@ -105,20 +83,15 @@ test {
 }
 
 jar {
-    // 把 GPLv3 许可证文本一并打进 jar
     from('LICENSE')
     manifest {
         attributes([
-            "Specification-Title"     : mod_id,
+            "Specification-Title"     : "fasterentity",
             "Specification-Vendor"    : "lisheng233, deepseek",
             "Specification-Version"   : "1",
             "Implementation-Title"    : project.name,
             "Implementation-Version"  : project.version,
             "Implementation-Vendor"   : "lisheng233, deepseek",
-            // Forge 1.20.1 通过 jar MANIFEST 的 MixinConfigs 加载混入配置；
-            // 缺这一行 → 生产环境混入静默不生效
-            "MixinConfigs"            : "${mod_id}.mixins.json",
         ])
     }
-    finalizedBy 'reobfJar'
 }

@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.pathfinder.AmphibiousNodeEvaluator;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.FlyNodeEvaluator;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.SwimNodeEvaluator;
@@ -63,13 +63,13 @@ public final class MobPathProfile {
     public final double mobY;
     public final double mobZ;
 
-    private final BlockPathTypes[] types;
+    private final PathType[] types;
     private final float[] malusByOrdinal;
 
     private MobPathProfile(Mob mob, NodeEvaluator evaluator) {
         this.bbWidth = mob.getBbWidth();
         this.bbHeight = mob.getBbHeight();
-        this.stepHeight = mob.getStepHeight();
+        this.stepHeight = mob.maxUpStep();
         this.jumpHeight = (float) Math.max(1.125D, (double) this.stepHeight);
         this.maxFallDistance = mob.getMaxFallDistance();
 
@@ -104,7 +104,7 @@ public final class MobPathProfile {
         this.mobY = mob.getY();
         this.mobZ = mob.getZ();
 
-        this.types = BlockPathTypes.values();
+        this.types = PathType.values();
         this.malusByOrdinal = new float[this.types.length];
         for (int i = 0; i < this.types.length; i++) {
             this.malusByOrdinal[i] = mob.getPathfindingMalus(this.types[i]);
@@ -113,7 +113,7 @@ public final class MobPathProfile {
 
     /**
      * 在主线程调用：必须在 {@code evaluator.prepare(region, mob)} 之后、{@code evaluator.done()} 之前，
-     * 这样 Forge 的 onPathfindingStart 钩子与 AmphibiousNodeEvaluator.prepare 对寻路代价的临时修改也会被捕获。
+     * 这样 NeoForge 的 onPathfindingStart 钩子与 AmphibiousNodeEvaluator.prepare 对寻路代价的临时修改也会被捕获。
      */
     public static MobPathProfile capture(Mob mob, NodeEvaluator evaluator) {
         return new MobPathProfile(mob, evaluator);
@@ -123,7 +123,7 @@ public final class MobPathProfile {
         return this.kind == EvaluatorKind.FLY;
     }
 
-    public float malus(BlockPathTypes type) {
+    public float malus(PathType type) {
         return this.malusByOrdinal[type.ordinal()];
     }
 
@@ -131,7 +131,7 @@ public final class MobPathProfile {
         return this.types.length;
     }
 
-    public BlockPathTypes typeAt(int ordinal) {
+    public PathType typeAt(int ordinal) {
         return this.types[ordinal];
     }
 

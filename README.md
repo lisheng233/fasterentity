@@ -2,14 +2,14 @@
 
 # FasterEntity
 
-**Mob AI acceleration for Minecraft 1.20.1 / Forge 47.x** — multithreaded async pathfinding plus pathfinding / scheduling / entity-query / collision / tracking optimizations.
+**Mob AI acceleration for Minecraft 1.21.1 / NeoForge 21.1.x** — multithreaded async pathfinding plus pathfinding / scheduling / entity-query / collision / tracking optimizations.
 
 - **Mod ID**: `fasterentity`
 - **Package**: `com.lisheng.fasterentity`
-- **Version**: 1.2.0
+- **Version**: 1.21.1-1.2.0
 - **Authors**: lisheng233, deepseek
 - **License**: [GPL-3.0-or-later](LICENSE)
-- **Environment**: Minecraft 1.20.1 · Forge 47.x · Java 17
+- **Environment**: Minecraft 1.21.1 · NeoForge 21.1.x · Java 21
 
 > FasterEntity does not change mob goals or behavior rules; it makes the most expensive parts of entity activity faster and moves them off the server thread where possible. Every optimization can be disabled individually and falls back to vanilla behavior.
 
@@ -22,11 +22,11 @@
 | **Multithreaded async pathfinding** | Server thread captures a 16³-section snapshot → worker pool runs a `Mob`-free A* (Walk / Fly / Swim / Amphibious) → result applied on the server thread; anything ineligible falls back to vanilla sync pathfinding | On |
 | **Zero-allocation A* evaluators** | `SnapshotWalkEvaluator` (ground), `SnapshotFlyEvaluator` (flying), `SnapshotSwimEvaluator` (swimming) and `SnapshotAmphibiousEvaluator` (amphibious) mirror vanilla node-evaluation semantics 1:1; `FastPathFinder` mirrors vanilla search rules with O(n) path reconstruction | With async |
 | **Navigation fast path** | `PathNavigationMixin` merges `navFlags`; `isDone()` / `tick()` / `getPath()` check `pending == null` first and bypass the manager when nothing is pending | On |
-| **Goal scheduling** | Cached `WrappedGoal[]` replaces the `LinkedHashSet` iterator; 4-slot lock array + bitmask replaces `EnumMap/EnumSet`; cached 4-bit `Goal` flag mask (invalidated in `setFlags`) | On |
+| **Goal scheduling** | Cached `WrappedGoal[]` replaces the `availableGoals` iterator; 4-slot lock array + bitmask replaces `EnumMap/EnumSet`; cached 4-bit `Goal` flag mask (invalidated in `setFlags`) | On |
 | **Brain behaviors & sensors** | Flattened behavior-table cache + running-behavior bitmap; expiring-memory tracking (only TTL memories ticked) + `IdentityHashMap` memories; behavior memory-condition version cache; nearest-living-entity radix sort; per-chunk POI section bitmask; empty secondary-POI shortcut; async `MoveToTargetSink` / `AcquirePoi` / `YieldJobSite` (owner token + waiting protocol) | On |
 | **Entity queries & chunks** | Per-section 2-block broadphase grid (lazy buckets/state objects/hybrid sort) + raw-list `EntitySection` iteration; `EntitySectionStorage` direct coordinate lookup and large-AABB query fix; 128-slot direct-mapped `Level.getChunk` cache + per-tick `ServerChunkCache` map fallback | On |
 | **Movement & collision** | Fast `BlockCollisions` explicit traversal, empty-section skipping, direct `LevelChunkSection` reads, type-2 cells skipped when the section has no `MOVING_PISTON`, full-block shape cache; `BlockGetter.clip` ray air short-circuit + direct server-`Level` section reads; dry-area fluid-scan skip; per-tick `onClimbable` reference cache; per-tick `getOnPos`/`getBlockStateOn` cache | On |
-| **Data sync & tracking** | Lock-free `SynchedEntityData` reads; allocation-free `ChunkMap.tick` tracking loop + ticking-range cache; skip `ServerEntity.sendChanges` packet construction without observers | On |
+| **Tracking & sync** | `ChunkMap.tick` keeps the 1.21.1 online-player `updateChunkTracking` loop, runs an allocation-free entity tracking loop + ticking-range cache, and skips `ServerEntity.sendChanges` packet construction without observers | On |
 | **Cross-tick line-of-sight reuse** | Optional: clear `Sensing` seen/unseen cache only every N ticks | Off (default 1 = vanilla) |
 
 ---
@@ -71,15 +71,15 @@
 
 ### 2.1 Zero-Allocation A* Evaluators
 
-- `SnapshotWalkEvaluator` replaces vanilla `WalkNodeEvaluator#getBlockPathType`'s per-block `EnumSet` allocation with a reusable `boolean[]` and ascending scan, preserving FENCE / UNPASSABLE_RAIL priority, negative/max malus and `OPEN && malus == 0 && entityWidth <= 1` rules; collision queries use the snapshot's `noCollision` (no entity/world-border collisions; near-border requests already fall back to sync).
-- `SnapshotFlyEvaluator` is a 1:1 port of vanilla 1.20.1 `FlyNodeEvaluator`: 26-neighbor order and `isOpen`/`hasMalus` gates, `findAcceptedNode` (WALKABLE gets +1 cost), Fly's dedicated block path type and footprint aggregation (no UNPASSABLE_RAIL special case, OPEN rule without `entityWidth <= 1`).
-- `SnapshotSwimEvaluator` is a 1:1 port of vanilla 1.20.1 `SwimNodeEvaluator`: 6 `Direction.values()` neighbors + 4 `Direction.Plane.HORIZONTAL` diagonals, `isNodeValid`/`isDiagonalNodeValid`, `WATER`/`BREACH` acceptance and +8 dry-cell cost; block path types scan the entity footprint checking `fluidState`, `isPathfindable(WATER)` and `isAir()`, preserving the vanilla mutable-pos end-of-loop final check.
+- `SnapshotWalkEvaluator` follows the 1.21.1 `WalkNodeEvaluator` (`PathType`, `PathfindingContext` semantics), replacing per-cell `EnumSet` allocation with a reusable `boolean[]` + ascending scan while preserving FENCE / UNPASSABLE_RAIL priority, negative/max malus and the `entityWidth <= 1 && best != OPEN && malus == 0 && single-cell getPathType == OPEN` rule; `SnapshotPathTypeSupport` mirrors `getPathTypeFromState` / `getPathTypeStatic` / `checkNeighbourBlocks` (including NeoForge `getBlockPathType` / `getAdjacentBlockPathType` extension hooks) directly on the snapshot; collision queries use snapshot `noCollision` (near-border requests fall back to sync).
+- `SnapshotFlyEvaluator` extends `SnapshotWalkEvaluator` (in 1.21.1 `FlyNodeEvaluator` extends `WalkNodeEvaluator`): 26-neighbor order and `isOpen`/`hasMalus` gates, WALKABLE +1 cost, Fly's dedicated single-cell path type (`flyStatic`), and the same Walk footprint aggregation (including UNPASSABLE_RAIL and OPEN restore rule).
+- `SnapshotSwimEvaluator` is a 1:1 port of vanilla 1.21.1 `SwimNodeEvaluator`: 6 `Direction.values()` neighbors + 4 `Direction.Plane.HORIZONTAL` diagonals, `isNodeValid`/`isDiagonalNodeValid`, `WATER`/`BREACH` acceptance and +8 dry-cell cost; block path types scan the entity footprint checking `fluidState`, 1.21.1 single-arg `isPathfindable(WATER)` and `isAir()`, preserving the vanilla mutable-pos end-of-loop final check.
 - `SnapshotAmphibiousEvaluator` extends `SnapshotWalkEvaluator` per vanilla `AmphibiousNodeEvaluator`: `isAmphibious()=true` (WATER nodes no longer sink/fall, water floor is y+0.5), `cellBlockPathType` turns raw WATER into `WATER_BORDER` when any raw neighbor is BLOCKED, adds up/down vertical neighbors (skipping down on TRAPDOOR), and applies +1 cost to WATER neighbors with y < seaLevel-10 when `prefersShallowSwimming`.
 - `FastPathFinder` mirrors vanilla multi-target selection, 1.5× heuristic fudge, Manhattan arrival test, visit cap and tie-breaking, with O(n) path reconstruction.
 
 ### 2.2 GoalSelector & Goal Flag Cache
 
-- `availableGoals` remains a `LinkedHashSet` (so `getAvailableGoals()` is unchanged); `tick()` / `tickRunningGoals()` iterate a lazily rebuilt `WrappedGoal[]` cache, removing the per-tick `LinkedHashSet` iterator and `EnumMap.entrySet().iterator()`.
+- `availableGoals` keeps the 1.21.1 `ObjectLinkedOpenHashSet` (so `getAvailableGoals()` is unchanged); `tick()` / `tickRunningGoals()` iterate a lazily rebuilt `WrappedGoal[]` cache, removing the per-tick collection iterator and `EnumMap.entrySet().iterator()`.
 - A 4-slot array stores `MOVE/LOOK/JUMP/TARGET` locks (empty slot = `NO_GOAL`); flag conflicts use a bitmask.
 - `GoalMixin` caches a 4-bit mask computed from `getFlags()` on the `Goal` and invalidates it in `setFlags`; `GoalSelectorMixin` cleanup/update no longer calls `WrappedGoal.getFlags()` + four `EnumSet.contains` per goal per tick.
 
@@ -105,14 +105,13 @@
 - **`EntitySectionStorage` direct coordinate lookup**: small AABBs query the `sections` hash map directly by coordinates (single-section AABB does one lookup, empty map returns immediately) in exact vanilla order (signed ascending x; within x, ascending sectionKey); large queries (e.g. whole-dimension ±3e7 scans) iterate loaded sections, filter and visit them in ascending sectionKey order, fixing the old coordinate-cube freeze.
 - **`Level` chunk direct-mapped cache** (`LevelMixin` + `ServerChunkCacheMixin`, `ai.fastChunkLookup`): a 128-slot direct-mapped cache at the HEAD of `Level.getChunk(int,int,ChunkStatus,boolean)` (server main thread, `ChunkStatus.FULL`, non-null; slot `(x*31+z*17)&127`, storing key/tick/`ChunkAccess`); hits skip `getChunkSource` and map lookup; entries expire automatically when the tick differs. `ServerChunkCacheMixin` keeps the per-tick `Long2ObjectOpenHashMap` fallback.
 - **Path snapshot copy cache & small-region start** (`PathSnapshot` + `AsyncPathManager` + `LevelChunkSectionMixin`): a 256-slot thread-local cache reuses `PalettedContainer.copy()` read-only copies within the same `gameTime` keyed by `(section identity, contentVersion incremented on setBlockState/read, gameTime)`, plus a per-tick chunk-column lookup cache; `PathSnapshot.capture` reads chunk columns directly instead of constructing a full `PathNavigationRegion` for the snapshot. `getStart()` uses a ±16 small region when the mob is on ground and not in water (or for the Swim evaluator) and falls back to the full region otherwise; `-Dfasterentity.startVerify=true` compares start node and `MobPathProfile` against the full region. Pending/fallback paths in `tryCreatePath` no longer copy the target set until an actual submission.
-- **`collisionExtendsVertically` state cache** (`CollisionExtendsCache` + `EntityMixin`): when a block class does not override Forge's default implementation (state-only FENCES/WALLS/FenceGateBlock check), `Entity.getOnPos` caches the boolean by the entity's last `BlockState` identity; blocks overriding the method always call the original.
+- **`collisionExtendsVertically` state cache** (`CollisionExtendsCache` + `EntityMixin`): when a block class does not override NeoForge's default implementation (state-only FENCES/WALLS/FenceGateBlock check), `Entity.getOnPos` caches the boolean by the entity's last `BlockState` identity; blocks overriding the method always call the original.
 - **Fast `BlockCollisions`** (`BlockCollisionsMixin` + `LevelChunkSectionMixin`, `ai.fastBlockCollisions`): explicit `x → y → z` incremental loop; whole empty chunks/sections skipped; cached last chunk + direct `LevelChunkSection[]` reads; type-2 cells (two axes on the scan boundary) are skipped without reading block state when the current section palette has no `MOVING_PISTON`; `pos.set` deferred until after fast rejections; full-block results reuse a 64-slot thread-local `FullBlockShapeCache`; order and check priority match vanilla.
 - **Fast `BlockGetter.clip` ray casts** (`BlockGetterMixin` + `FastBlockClip`, `ai.fastBlockRaycast`, toggle `raycast`): `clip` is an interface default method and Mixin 0.8.5 interface mixins cannot `@Inject`, so an `@Overwrite` delegates to `FastBlockClip`; it reproduces vanilla `traverseBlocks` DDA stepping, hit priority and miss result, skips air + empty-fluid cells, and avoids calling `clip` on empty block/fluid shapes; for server `Level` it reads `LevelChunkSection` directly (caches the current chunk/sections, skips `hasOnlyAir` sections entirely, and reads fluid state from the same palette entry via `BlockState.getFluidState()`), eliminating two chunk/palette lookups per cell. Disabling the flag falls back to logic equivalent to vanilla `BlockGetter.clip`.
 - **Dry-area fluid-scan skip** (`EntityMixin` + `LevelChunkSectionMixin`, `ai.fastFluidCheck`): section palette caches `fasterentity$hasFluid()` (invalidated on `setBlockState` / read); the AABB is not deflated into a new object — equivalent `min + 0.001` / `max - 0.001` bounds are converted to deduplicated chunk×section ranges; dry AABBs skip vanilla `updateFluidHeightAndDoFluidPushing`'s per-block scan.
-- **Per-tick `LivingEntity.onClimbable()` cache** (`LivingEntityMixin`, `ai.fastLadderCheck`): key = `tickCount + blockPosition reference + AABB reference` (`AABB` fields are final and `setBoundingBox` always replaces the reference; `BlockPos` is immutable and replaced only on block crossing); hits return directly and restore `lastClimbablePos` when present; misses call `ForgeHooks.isLivingOnLadder`; spectators use vanilla.
+- **Per-tick `LivingEntity.onClimbable()` cache** (`LivingEntityMixin`, `ai.fastLadderCheck`, 1.21.1 uses `getInBlockState()`): key = `tickCount + blockPosition reference + AABB reference` (`AABB` fields are final and `setBoundingBox` always replaces the reference; `BlockPos` is immutable and replaced only on block crossing); hits return directly and restore `lastClimbablePos` when present; misses call `CommonHooks.isLivingOnLadder`; spectators use vanilla.
 - **Per-tick entity block-state cache** (`EntityMixin`, `ai.fastEntityBlockCache`): `getOnPos(float)` / `getBlockStateOnLegacy` / `getBlockStateOn` cache one `level.getBlockState` per `tickCount + BlockPos`.
-- **Lock-free `SynchedEntityData` reads** (`SynchedEntityDataMixin`, `ai.fastEntityDataAccess`): hot `get(accessor)` skips the `ReentrantReadWriteLock` read lock; `packDirty` / `assignValues` keep the locks.
-- **Tracking & sync** (`ChunkMapMixin` + `ServerEntityMixin` + `TrackedEntityMixin`, `ai.fastUnobservedTracking`): explicit `tick()V` injection; allocation-free comparison of `blockPosition` section coords against `lastSectionPos`; 16-slot `inEntityTickingRange` cache; skip `ServerEntity.sendChanges` packet construction when there are no observers and the entity is not a `ServerPlayer` (refreshes `trackedDataValues` before the first observer is added).
+- **Tracking & sync** (`ChunkMapMixin` + `ServerEntityMixin` + `TrackedEntityMixin`, `ai.fastUnobservedTracking`): explicit `tick()V` injection keeps the 1.21.1 online-player `updateChunkTracking` loop; allocation-free comparison of `blockPosition` section coords against `lastSectionPos`; 16-slot `inEntityTickingRange` cache; skip `ServerEntity.sendChanges` packet construction when there are no observers and the entity is not a `ServerPlayer` (refreshes `trackedDataValues` before the first observer is added).
 
 ### 2.5 Optional: Cross-tick Line-of-Sight Reuse
 
@@ -129,7 +128,6 @@
 | `general.logStartupStatus` | `true` | Print effective flags once on config load/reload |
 | `ai.goalSelectorOptimization` | `true` | GoalSelector scheduling optimizations + Goal flag cache |
 | `ai.brainOptimization` | `true` | Brain behavior cache/bitmap/memory-condition cache/expiring tracking/sensor sort/visibility cap/POI bitmask |
-| `ai.fastEntityDataAccess` | `true` | Lock-free hot reads of `SynchedEntityData` |
 | `ai.fastEntityLookup` | `true` | Raw-list `EntitySection` reads, `forClass` skip `tryCast`, `EntitySectionStorage` direct lookup + large-query fix |
 | `ai.fastEntityBroadphase` | `true` | Per-section 2-block broadphase grid (lazy buckets/state objects/hybrid sort; large, sparse, or foreign-insert sections fall back to raw list order) |
 | `ai.fastChunkLookup` | `true` | 128-slot direct-mapped `Level.getChunk` cache + per-tick `ServerChunkCache` map fallback |
@@ -166,30 +164,26 @@
 
 ---
 
-## 5. Correctness & Performance (v1.2.0)
+## 5. Correctness & Performance (1.21.1-1.2.0)
 
 ### 5.1 Correctness
 
-- **Node-identical pathfinding**: Parrot open-terrain `pathbench 40`: 40/40 node-identical (413.19 → 326.65 µs); 39-command obstacle field `pathbench 60`: 60/60 node-identical (607.84 → 438.45 µs).
-- **Real-fight async verification**: modpack "shengdi sect vs huizai tide" `verify 500`: `submitted=2078, path=2077, null=0, workerErrors=0, nonVanilla=0`, `checked=467, mismatches=0`.
-- **Broadphase verification**: `-Dfasterentity.bpVerify=true` on the production 1000-zombie + 50-villager stress scene: **>1.8M queries, mismatches=0**.
-- **Brain verification**: `-Dfasterentity.brainVerify=true` >600k Brain ticks with 0 mismatches; `-Dfasterentity.behaviorVerify=true` >2M behavior memory-condition hits with 0 mismatches.
-- **Ray-cast verification**: `-Dfasterentity.raycastVerify=true` compares 400k+ `BlockGetter.clip` calls in a 20 s production 1000-zombie arena run field-by-field (type / block pos / direction / hit location / inside) against the equivalent non-short-circuit vanilla logic: mismatches=0; `/fasterentity status` shows checked / mismatches.
-- **Swim / amphibious & Brain behavior verification**: production server tank + workstation village scene (fish / dolphin / guardian / axolotl / turtle + jobless and level-2 farmer villagers + 30 composters), 40 s with `verify 100000`: `checked=1714, mismatches=0, workerErrors=0`; async submissions `walk=297 / swim=1491 / amphibious=277`, `AcquirePoi=31 / YieldJobSite=1` async requests, `brainBusy=7` (shared-navigation owner conflict fell back to sync), zero error log lines.
+- **Unit tests**: `./gradlew test` (NeoForge ModDevGradle `unitTest`) — all 28 JUnit 5 tests pass (`FastBlockClip` / `EntityDistanceSorter` / `EntityBroadphase` / `BroadphaseScratch` / `ThreadPoolConfig`).
+- **1.21.1 runtime verification** (`FE_VERIFY_PROPS=fasterentity.raycastVerify,fasterentity.startVerify,fasterentity.sensorVerify` + `/fasterentity verify 30000`):
+  - 1000 Resistance-V villagers + 50 zombies (Brain arena): path node-by-node `checked=24542, mismatches=0`; ray casts `checked=118533, mismatches=0`; sensor query verification 30k+ checks, 0 mismatches; small-region vs full-region start verification 0 mismatches; `workerErrors=0`, zero error log lines.
+  - Water tank + village scene (fish / dolphin / guardian / axolotl / turtle + jobless and level-2 farmer villagers + 30 composters): `checked=1529, mismatches=0, workerErrors=0`; async submissions `walk=262 / swim=1498 / amphibious=407`, `AcquirePoi=28`, zero error log lines.
+- Historical 1.20.1 verification (round17/round19) is kept under `_test/round17_result.md`, `_test/round19_result.md`.
 
-### 5.2 End-to-End Performance (v1.2.0)
+### 5.2 End-to-End Performance (1.21.1-1.2.0, NeoForge dev server, auto 12 threads)
 
 | Scenario | OFF | ON | Change | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 1000 zombies + 50 Resistance-V villagers (48×48 arena, 16 threads) | 26.40 ms/tick | **11.30 ms/tick** | **−57.2%** (p95 −65.9%) | **2.34×** |
-| 1000 Resistance-V villagers Brain scenario (50 zombies) | 67.26 ms/tick | **28.01 ms/tick** | **−58.4%** | **2.40×** |
-| Modpack "shengdi sect vs huizai tide" (same-fight alternating ON/OFF) | 11.75 ms/tick | **4.30 ms/tick** | **−63.4%** (p95 −64.8%) | **2.74×** |
+| 1000 zombies + 50 Resistance-V villagers (48×48 arena) | 23.92 ms/tick (p50 23.46) | **10.88 ms/tick (p50 10.33)** | **−54.5%** | **2.20×** |
+| 1000 Resistance-V villagers Brain scenario (50 zombies) | 55.59 ms/tick (p50 54.99) | **16.13 ms/tick (p50 15.85)** | **−71.0%** | **3.45×** |
 
-- In the modpack scene ON phases submitted 507 / 1098 / 626 flying async requests (16 threads, `workerErrors=0`), TPS≈20; 256 `xiesui` + 64 `huiwang` + two level-7 `huizai_node` fought the sect cultivators with stable alive counts.
-- OFF disables all 13 optimization flags plus `los=1` (1000-zombie arena 3 ABBA pairs: OFF 26.40 → ON 11.30; Brain scenario OFF 67.26 → ON 28.01).
-- A fresh 1000-zombie all-ON spark profile is about **12–13 ms/tick**; remaining hotspots are mostly vanilla/mod Goal condition checks, `BlockCollisions`, `tryQueryIndexed`, ray casts and chunk/entity ticking.
-- Round 19 follow-up optimizations (snapshot copy cache / small-region start / direct sensor scan / `collisionExtendsVertically` cache / deferred target-set copy) in the 1000-villager Brain scenario, same-run A/B (old `4d6b510` vs new, 2 ABBA pairs): p50 27.45 → **24.80 ms (−9.7%)**, clean-pair avg 32.96 → **26.65 ms (−19.1%)**, `avgSnapshot` 54.6 → **38.7 µs (−29%)**; path verify checked=24601–25773 mismatches=0, sensor verify 30k checks mismatches=0, round17 aquatic/amphibious + village 1592 checks mismatches=0. See `_test/round19_result.md`.
-- Test scripts and raw data live under `_test/` (`round*_result.md`, `huizai_sect_result.md`, `hy_profiles/`, `paired_v110_result.txt`, ...); host contention affects absolute numbers, while node-by-node/query-by-query verification results are deterministic.
+- Same entities alternating OFF/ON for 3 blocks per mode (110-tick settle + 4×1.5 s samples per block); OFF disables all 14 runtime flags with `los=1`, ON = `resetflags` (`threads=0`, auto 12 threads); `workerErrors=0`.
+- Environment: Gradle `runServer` (NeoForge 21.1.249, ModDevGradle 2.0.144, Java 21) with `_test/neoforge_stress` datapack (pack_format 48, 1.21.1 `active_effects` format); script `_test/neoforge_brain_ab.py`, raw data `_test/neoforge_brain_ab.jsonl`.
+- Note: 1.21.1 numbers are from the ModDevGradle dev server (Mojmap names, no reobf); absolute MSPT depends on host clocks, while same-run OFF/ON ratios are valid.
 
 ---
 
@@ -202,6 +196,7 @@
 - **Snapshot consistency**: a path sees the world at submission time; later block changes are handled by the next request; `maxStaleTicks` allows short-lived reuse of completed results.
 - **Collision/fluid semantics**: snapshot collision uses the captured entity context and falls back near the world border; mobs relying on entity-entity collisions or custom fluids may fall back or be unsuitable for async; verification mode can expose differences.
 - **Cost ceiling**: snapshot copying runs on the server thread; radii above `maxRadius` or non-empty sections above `maxSnapshotSections` fall back to sync.
+- **1.21.1 path types**: snapshot evaluators bypass the server `PathTypeCache` and reproduce 1.21.1 rules directly from snapshot block states, including NeoForge block/fluid path-type extension hooks; `SynchedEntityData` no longer has a read/write lock in 1.21.1, so the 1.20.1 `fastEntityDataAccess` mixin was removed.
 - **Thread safety**: workers only read `PathSnapshot` (deep-copied `PalettedContainer`s), `MobPathProfile` and `SnapshotCollisionContext`; they never touch `Level`/`ChunkAccess`/`Entity`/`BlockEntity`.
 - **Client rendering**: client rendering and entity animation/interpolation are not optimized.
 
@@ -209,18 +204,20 @@
 
 ## 7. Build
 
-Requires JDK 17 (ForgeGradle 6 on the 1.20.1 line). `gradle.properties` points `org.gradle.java.home` at a local JDK 17 by default; adjust or remove it and set `JAVA_HOME`.
+Requires JDK 21 (NeoForge 21.1.x / ModDevGradle 2.0.144, Gradle Wrapper 9.2.1). `gradle.properties` lists local JDK paths in `org.gradle.java.installations.paths`; adjust as needed.
 
 ```bash
-./gradlew test          # pure-logic unit tests (JUnit 5: sorting / broadphase packing / scratch growth / ray clipping)
-./gradlew build         # output: build/libs/fasterentity-1.2.0.jar (reobfuscated), runs test first
+./gradlew test          # pure-logic unit tests (JUnit 5 + NeoForge unitTest environment)
+./gradlew build         # output: build/libs/fasterentity-1.21.1-1.2.0.jar
 ./gradlew runServer     # dev server (put eula=true into run/eula.txt on first run)
 ./gradlew runClient     # dev client
 ```
 
-CI: `.github/workflows/build.yml` runs `./gradlew build` (including unit tests) on GitHub Actions (Ubuntu + JDK 17) and uploads the jar.
+Local verification: `FE_VERIFY_PROPS=fasterentity.raycastVerify,fasterentity.startVerify,fasterentity.sensorVerify ./gradlew runServer` forwards those system properties to the dev server.
 
-Diagnostic system properties: `-Dfasterentity.bpVerify=true` (broadphase query-by-query comparison), `-Dfasterentity.brainVerify=true` (Brain bitmap comparison), `-Dfasterentity.behaviorVerify=true` (behavior memory-condition comparison), `-Dfasterentity.raycastVerify=true` (ray-clip field-by-field comparison).
+CI: `.github/workflows/build.yml` runs `./gradlew build` (including unit tests) on GitHub Actions (Ubuntu + JDK 21) and uploads the jar.
+
+Diagnostic system properties: `-Dfasterentity.bpVerify=true` (broadphase query-by-query comparison), `-Dfasterentity.brainVerify=true` (Brain bitmap comparison), `-Dfasterentity.behaviorVerify=true` (behavior memory-condition comparison), `-Dfasterentity.raycastVerify=true` (ray-clip field-by-field comparison), `-Dfasterentity.startVerify=true` (small-region start comparison), `-Dfasterentity.sensorVerify=true` (sensor query comparison).
 
 ---
 
@@ -230,7 +227,7 @@ Diagnostic system properties: `-Dfasterentity.bpVerify=true` (broadphase query-b
 src/main/java/com/lisheng/fasterentity/
 ├── FasterEntity.java             mod entry (MODID=fasterentity, config/logging)
 ├── config/
-│   ├── FasterEntityConfig.java   ForgeConfigSpec definition
+│   ├── FasterEntityConfig.java   ModConfigSpec definition
 │   └── FeatureFlags.java         volatile runtime flags + thread resolution
 ├── async/
 │   ├── PathSnapshot.java         read-only section snapshot + collision scanning
@@ -238,7 +235,9 @@ src/main/java/com/lisheng/fasterentity/
 │   ├── MobPathProfile.java       mob pathfinding parameter/cost snapshot
 │   ├── SnapshotPathEvaluator.java  snapshot evaluator interface
 │   ├── SnapshotWalkEvaluator.java  Mob-free WalkNodeEvaluator port
-│   ├── SnapshotFlyEvaluator.java   Mob-free FlyNodeEvaluator port
+│   ├── SnapshotPathTypeSupport.java 1.21.1 PathType / NeoForge extension hooks on snapshot
+│   ├── SnapshotFlyEvaluator.java   Mob-free FlyNodeEvaluator port (extends Walk aggregation)
+│   ├── SnapshotSwimEvaluator.java / SnapshotAmphibiousEvaluator.java
 │   ├── FastPathFinder.java       vanilla-compatible fast A*
 │   ├── AsyncPathRequest.java     request state
 │   ├── AsyncPathExecutor.java    bounded worker pool + backpressure
@@ -257,12 +256,12 @@ src/main/java/com/lisheng/fasterentity/
 │                                 SecondaryPoiSensorMixin, EntityMixin, LivingEntityMixin, LevelMixin,
 │                                 ServerChunkCacheMixin, ChunkMapMixin, TrackedEntityMixin, ServerEntityMixin,
 │                                 EntitySectionMixin, EntitySectionStorageMixin, BlockCollisionsMixin, BlockGetterMixin,
-│                                 LevelChunkSectionMixin, SynchedEntityDataMixin, SwimNodeEvaluatorAccessor,
+│                                 LevelChunkSectionMixin, SwimNodeEvaluatorAccessor,
 │                                 AmphibiousNodeEvaluatorAccessor + accessors
 ├── diag/PathStats.java           atomic counters and summaries
 ├── bench/AiBench.java            /fasterentity pathbench benchmark
 ├── command/FasterEntityCommand.java  /fasterentity commands
-└── event/                        mod/forge bus events (config sync, pool shutdown on server stop)
+└── event/                        mod / NeoForge game bus events (config sync, pool shutdown on server stop)
 ```
 
 ---

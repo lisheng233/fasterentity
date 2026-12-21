@@ -81,7 +81,7 @@ class FastBlockClipTest {
     }
 
     private static ClipContext context(Vec3 from, Vec3 to, ClipContext.Block blockMode) {
-        return new ClipContext(from, to, blockMode, ClipContext.Fluid.NONE, null);
+        return new ClipContext(from, to, blockMode, ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty());
     }
 
     @Test

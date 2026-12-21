@@ -217,6 +217,13 @@ public abstract class PathNavigationMixin implements PathNavigationDuck {
         this.fasterentity$navFlags |= 1;
     }
 
+    /** 1.21.1 新增重载：moveTo(x, y, z, radius, speed)。 */
+    @Inject(method = "moveTo(DDDID)Z", at = @At("HEAD"))
+    private void fasterentity$markMoveToPosRadius(double x, double y, double z, int radius, double speed,
+                                                  CallbackInfoReturnable<Boolean> cir) {
+        this.fasterentity$navFlags |= 1;
+    }
+
     @Inject(method = "recomputePath()V", at = @At("HEAD"))
     private void fasterentity$markRecompute(CallbackInfo ci) {
         this.fasterentity$navFlags |= 1;

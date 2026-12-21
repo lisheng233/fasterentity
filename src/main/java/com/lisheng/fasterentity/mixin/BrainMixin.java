@@ -198,12 +198,6 @@ public abstract class BrainMixin implements BrainDuck {
         this.fasterentity$invalidateBehaviorCache();
     }
 
-    /** Forge 的 BrainBuilder 直接改 availableBehaviorsByPriority，不经过 addActivity* 方法；这里同样失效缓存。 */
-    @Inject(method = "copyFromBuilder", at = @At("TAIL"), require = 0, remap = false)
-    private void fasterentity$afterCopyFromBuilder(net.minecraftforge.common.util.BrainBuilder<?> builder, CallbackInfo ci) {
-        this.fasterentity$invalidateBehaviorCache();
-    }
-
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Inject(method = "tickEachRunningBehavior", at = @At("HEAD"), cancellable = true)
     private void fasterentity$tickEachRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {

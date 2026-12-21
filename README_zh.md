@@ -2,14 +2,14 @@
 
 # FasterEntity
 
-Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路 + 寻路 / 调度 / 实体查询 / 碰撞 / 追踪优化。
+Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步寻路 + 寻路 / 调度 / 实体查询 / 碰撞 / 追踪优化。
 
 - **Mod ID**：`fasterentity`
 - **包名**：`com.lisheng.fasterentity`
-- **版本**：1.2.0
+- **版本**：1.21.1-1.2.0
 - **作者**：lisheng233, deepseek
 - **许可证**：[GPL-3.0-or-later](LICENSE)
-- **环境**：Minecraft 1.20.1 · Forge 47.x · Java 17
+- **环境**：Minecraft 1.21.1 · NeoForge 21.1.x · Java 21
 
 > FasterEntity 不改变生物的目标与行为规则，只把实体活动里最贵的部分算得更快，并尽量挪到主线程之外。所有优化项都可单独关闭；关闭后退回原版实现。
 
@@ -22,11 +22,11 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | **多线程异步寻路** | 主线程捕获 16³ 区块段快照 → 工作线程池跑无 `Mob` 依赖的 A*（Walk / Fly / Swim / Amphibious）→ 结果回主线程应用；不满足条件一律回退原版同步寻路 | 开 |
 | **零分配 A* 评估器** | `SnapshotWalkEvaluator`（地面）、`SnapshotFlyEvaluator`（飞行）、`SnapshotSwimEvaluator`（水生）、`SnapshotAmphibiousEvaluator`（两栖）1:1 对齐原版节点评估语义；`FastPathFinder` 对齐原版搜索规则并 O(n) 重建路径 | 随异步寻路 |
 | **导航器快速路径** | `PathNavigationMixin` 合并 `navFlags`；`isDone()` / `tick()` / `getPath()` 先判 `pending == null`，无挂起请求时不进入管理器 | 开 |
-| **Goal 调度** | `GoalSelector` 缓存数组替代 `LinkedHashSet` 迭代器；4 格锁数组 + 位掩码替代 `EnumMap/EnumSet`；`Goal` 4 位标志掩码缓存（`setFlags` 标脏） | 开 |
+| **Goal 调度** | `GoalSelector` 缓存数组替代 `availableGoals` 迭代；4 格锁数组 + 位掩码替代 `EnumMap/EnumSet`；`Goal` 4 位标志掩码缓存（`setFlags` 标脏） | 开 |
 | **Brain 行为与传感器** | 行为表扁平缓存 + 运行行为位图；过期记忆追踪（只 tick 带 TTL 记忆）+ `IdentityHashMap` 记忆表；行为记忆条件版本缓存；最近活体传感器距离基数排序；POI 区块段掩码缓存；空次要职业点短路；`MoveToTargetSink` / `AcquirePoi` / `YieldJobSite` 异步寻路（归属标记 + 等待协议） | 开 |
 | **实体查询与区块** | `EntitySection` 区块段内 2 格宽相网格（延迟分桶/状态桶/混合排序）+ 原始列表直读；`EntitySectionStorage` 直接坐标查表与大范围 AABB 查询修复；`Level.getChunk` 128 槽直映缓存 + `ServerChunkCache` 同 tick map 兜底 | 开 |
 | **移动与碰撞** | `BlockCollisions` 显式坐标遍历、空区块段跳段、`LevelChunkSection` 直读、无 `MOVING_PISTON` 段跳过 type2 格、整方块形状缓存；`BlockGetter.clip` 射线空气短路 + 服务端 `Level` 区块段直读；无流体区域跳过流体扫描；`onClimbable` 同 tick 引用缓存；`getOnPos` / `getBlockStateOn` 同 tick 缓存 | 开 |
-| **数据同步与追踪** | `SynchedEntityData` 无锁读取；`ChunkMap.tick` 追踪循环无分配化 + ticking 范围缓存；无追踪玩家时跳过 `ServerEntity.sendChanges` 包构造 | 开 |
+| **追踪与同步** | `ChunkMap.tick` 保留在线玩家区块追踪更新 + 实体追踪循环无分配化 + ticking 范围缓存；无追踪玩家时跳过 `ServerEntity.sendChanges` 包构造 | 开 |
 | **视线跨 tick 复用** | 可选：每 N tick 才清空 `Sensing` 的 seen/unseen 缓存 | 关（默认 1 = 原版） |
 
 ---
@@ -71,15 +71,15 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 ### 2.1 零分配 A* 评估器
 
-- `SnapshotWalkEvaluator` 把原版 `WalkNodeEvaluator` 的 `getBlockPathType` 从每次分配 `EnumSet` 改为可复用 `boolean[]` + 升序扫描，逐条保持 FENCE / UNPASSABLE_RAIL 优先、负 malus / 最大 malus、`OPEN && malus == 0 && entityWidth <= 1` 等规则；碰撞查询走快照的 `noCollision`（不做实体/世界边界碰撞，边界附近已回退同步）。
-- `SnapshotFlyEvaluator` 1:1 移植 1.20.1 `FlyNodeEvaluator`：26 邻域扩展顺序与 `isOpen/hasMalus` 组合条件、`findAcceptedNode`（WALKABLE 额外 +1 代价）、Fly 专用方块路径类型、按实体占位聚合（不检查 UNPASSABLE_RAIL 特例、OPEN 规则不要求 `entityWidth <= 1`）。
-- `SnapshotSwimEvaluator` 1:1 移植 1.20.1 `SwimNodeEvaluator`：`Direction.values()` 6 方向 + `Direction.Plane.HORIZONTAL` 4 对角邻域、`isNodeValid` / `isDiagonalNodeValid`、`WATER`/`BREACH` 接受条件、无流体格 +8 代价；方块路径类型按实体占位逐格检查 `fluidState`、`isPathfindable(WATER)`、`isAir()`，保持循环结束后 mutable pos 落在最后一格的判定语义。
+- `SnapshotWalkEvaluator` 按 1.21.1 `WalkNodeEvaluator` 实现（`PathType`、`PathfindingContext` 语义），用可复用 `boolean[]` + 升序扫描替代每次分配 `EnumSet`，保持 FENCE / UNPASSABLE_RAIL 优先、负 malus / 最大 malus、`entityWidth <= 1 && best != OPEN && malus == 0 && 单格 getPathType == OPEN` 等规则；`SnapshotPathTypeSupport` 复刻 `getPathTypeFromState` / `getPathTypeStatic` / `checkNeighbourBlocks`（含 NeoForge `getBlockPathType` / `getAdjacentBlockPathType` 扩展点与无缓存等价状态查询），碰撞查询走快照 `noCollision`（边界附近回退同步）。
+- `SnapshotFlyEvaluator` 继承 `SnapshotWalkEvaluator`（1.21.1 中 `FlyNodeEvaluator` 继承 `WalkNodeEvaluator`）：26 邻域顺序与 `isOpen/hasMalus` 组合条件、WALKABLE 额外 +1 代价、Fly 专用单格路径类型（`flyStatic`），聚合规则与 Walk 相同（含 UNPASSABLE_RAIL 与 OPEN 还原规则）。
+- `SnapshotSwimEvaluator` 1:1 移植 1.21.1 `SwimNodeEvaluator`：`Direction.values()` 6 方向 + `Direction.Plane.HORIZONTAL` 4 对角邻域、`isNodeValid` / `isDiagonalNodeValid`、`WATER`/`BREACH` 接受条件、无流体格 +8 代价；方块路径类型按实体占位逐格检查 `fluidState`、1.21.1 单参 `isPathfindable(WATER)`、`isAir()`，保持循环结束后 mutable pos 落在最后一格的判定语义。
 - `SnapshotAmphibiousEvaluator` 继承 `SnapshotWalkEvaluator`，按原版 `AmphibiousNodeEvaluator` 覆盖：`isAmphibious()=true`（WATER 不再下沉展开、水格 floor 为 y+0.5）、`cellBlockPathType` 先取 raw 为 WATER 时检查 6 邻 raw BLOCKED → `WATER_BORDER`、上下竖直邻域（向下跳过 TRAPDOOR）、`prefersShallowSwimming` 时 y &lt; seaLevel-10 的 WATER 邻居 costMalus +1。
 - `FastPathFinder` 对齐原版多目标选择、1.5 倍启发式膨胀、曼哈顿到达判定、访问上限、并列取舍顺序，并改为 O(n) 路径重建。
 
 ### 2.2 GoalSelector 与 Goal 标志缓存
 
-- `availableGoals` 仍是 `LinkedHashSet`（兼容 `getAvailableGoals()`），`tick()` / `tickRunningGoals()` 遍历按需重建的 `WrappedGoal[]` 缓存数组，去掉每 tick 的 `LinkedHashSet` 迭代器与 `EnumMap.entrySet().iterator()`。
+- `availableGoals` 保持 1.21.1 的 `ObjectLinkedOpenHashSet`（兼容 `getAvailableGoals()`），`tick()` / `tickRunningGoals()` 遍历按需重建的 `WrappedGoal[]` 缓存数组，去掉每 tick 的集合迭代器与 `EnumMap.entrySet().iterator()`。
 - 4 格数组保存 `MOVE/LOOK/JUMP/TARGET` 锁，空槽对应 `NO_GOAL`；flag 冲突用位掩码检查。
 - `GoalMixin` 在 `Goal` 上缓存由 `getFlags()` 计算的 4 位掩码，`setFlags` 时标脏；`GoalSelectorMixin` 的 cleanup/update 不再每 tick 对每个 Goal 调用 `WrappedGoal.getFlags()` + 4 次 `EnumSet.contains`。
 
@@ -105,14 +105,13 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **`EntitySectionStorage` 直接坐标查表**：小范围 AABB 直接按坐标查 `sections` 哈希表（单 section 查询一次查表，空表直接返回），遍历顺序与原版一致（x 升序、同 x 内 sectionKey 升序）；大范围查询（如整维度 ±3e7 扫描）改为遍历已加载段、筛选并按 sectionKey 排序访问，修复原坐标立方循环导致的分钟级卡死。
 - **`Level` 区块直映缓存**（`LevelMixin` + `ServerChunkCacheMixin`，`ai.fastChunkLookup`）：`Level.getChunk(int,int,ChunkStatus,boolean)` HEAD 的 128 槽直接映射缓存（服务端主线程、`ChunkStatus.FULL`、非 null；槽位 `(x*31+z*17)&127`，槽内 key/tick/`ChunkAccess`）；命中跳过 `getChunkSource` 调用与 map 查找，tick 不同自动失效。`ServerChunkCacheMixin` 保留同 tick `Long2ObjectOpenHashMap` 作为兜底。
 - **寻路快照深拷贝缓存与小区域起点**（`PathSnapshot` + `AsyncPathManager` + `LevelChunkSectionMixin`）：主线程 256 槽 ThreadLocal 缓存按「区块段身份 + 内容版本（`setBlockState` / `read` 递增）+ gameTime」复用 `PalettedContainer.copy()` 只读副本，并按 tick 缓存区块列查询；`PathSnapshot.capture` 直接读区块列，不再为快照构造完整 `PathNavigationRegion`。`getStart()` 在生物站立且不在水中（或 Swim 评估器）时只用 ±16 小区域，其余回退完整区域；`-Dfasterentity.startVerify=true` 对比两者起点节点与 `MobPathProfile`。异步寻路挂起等待/回退分支也不再构造目标集副本，只在提交时复制。
-- **`collisionExtendsVertically` 状态缓存**（`CollisionExtendsCache` + `EntityMixin`）：方块类未覆写 Forge 默认实现（仅取决于 BlockState 的 FENCES/WALLS/FenceGateBlock 判定）时，`Entity.getOnPos` 按实体最后一次 BlockState 身份缓存布尔结果；覆写了该方法的模组方块始终调用原方法。
+- **`collisionExtendsVertically` 状态缓存**（`CollisionExtendsCache` + `EntityMixin`）：方块类未覆写 NeoForge 默认实现（仅取决于 BlockState 的 FENCES/WALLS/FenceGateBlock 判定）时，`Entity.getOnPos` 按实体最后一次 BlockState 身份缓存布尔结果；覆写了该方法的模组方块始终调用原方法。
 - **`BlockCollisions` 快速遍历**（`BlockCollisionsMixin` + `LevelChunkSectionMixin`，`ai.fastBlockCollisions`）：显式 `x → y → z` 增量循环；空 chunk / 空 section 整段跳段；缓存最近区块与 `LevelChunkSection[]` 直读；type2（两个轴在扫描边界）当前 section 调色板无 `MOVING_PISTON` 时直接跳过；延迟 `pos.set` 到快速拒绝之后；整方块结果复用线程本地 64 槽 `FullBlockShapeCache`；结果顺序与判定优先级与原版一致。
 - **`BlockGetter.clip` 射线空气短路**（`BlockGetterMixin` + `FastBlockClip`，`ai.fastBlockRaycast`，toggle `raycast`）：`clip` 是接口默认方法且 Mixin 0.8.5 接口 Mixin 不支持 `@Inject`，因此用 `@Overwrite` 委托给 `FastBlockClip`；保持原版 `traverseBlocks` 的 DDA 步进、命中优先级与 miss 结果，空气 + 空流体格直接跳过，空方块/流体形状不再调用 `clip`；对服务端 `Level` 直读 `LevelChunkSection`（缓存当前 chunk/sections、`hasOnlyAir` 段整段跳过、流体状态取同一条目的 `BlockState.getFluidState()`），省去每格两次区块与调色板读取。关闭开关时走与 `BlockGetter.clip` 等价的原版逻辑。
 - **无流体区域跳过流体扫描**（`EntityMixin` + `LevelChunkSectionMixin`，`ai.fastFluidCheck`）：区块段调色板缓存 `fasterentity$hasFluid()`（`setBlockState` / `read` 失效）；AABB 不分配 deflate 对象，直接按 `min + 0.001` / `max - 0.001` 换算并去重为 chunk×section 范围检查；全无流体时跳过原版 `updateFluidHeightAndDoFluidPushing` 逐方块扫描。
-- **`LivingEntity.onClimbable()` 同 tick 缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`）：key = `tickCount + blockPosition 引用 + AABB 引用`（`AABB` 字段 final、`setBoundingBox` 总替换引用；`BlockPos` 不可变、跨方块才换对象）；命中直接返回并在有梯子时恢复 `lastClimbablePos`；未命中调用 `ForgeHooks.isLivingOnLadder`；旁观者走原版。
+- **`LivingEntity.onClimbable()` 同 tick 缓存**（`LivingEntityMixin`，`ai.fastLadderCheck`，1.21.1 使用 `getInBlockState()`）：key = `tickCount + blockPosition 引用 + AABB 引用`（`AABB` 字段 final、`setBoundingBox` 总替换引用；`BlockPos` 不可变、跨方块才换对象）；命中直接返回并在有梯子时恢复 `lastClimbablePos`；未命中调用 `CommonHooks.isLivingOnLadder`；旁观者走原版。
 - **实体同 tick 方块缓存**（`EntityMixin`，`ai.fastEntityBlockCache`）：`getOnPos(float)` / `getBlockStateOnLegacy` / `getBlockStateOn` 按 `tickCount + BlockPos` 缓存一次 `level.getBlockState`。
-- **`SynchedEntityData` 无锁读取**（`SynchedEntityDataMixin`，`ai.fastEntityDataAccess`）：热路径 `get(accessor)` 跳过 `ReentrantReadWriteLock` 读锁；`packDirty` / `assignValues` 仍保持原锁。
-- **追踪与同步**（`ChunkMapMixin` + `ServerEntityMixin` + `TrackedEntityMixin`，`ai.fastUnobservedTracking`）：`ChunkMap.tick` 显式注入 `tick()V`，无分配地比较 `blockPosition` section 坐标与 `lastSectionPos`，16 槽缓存 `inEntityTickingRange`；无观察者且非 `ServerPlayer` 时跳过 `ServerEntity.sendChanges` 包构造（首个观察者加入前刷新 `trackedDataValues`）。
+- **追踪与同步**（`ChunkMapMixin` + `ServerEntityMixin` + `TrackedEntityMixin`，`ai.fastUnobservedTracking`）：`ChunkMap.tick` 显式注入 `tick()V` 并保留 1.21.1 的在线玩家 `updateChunkTracking` 循环，无分配地比较 `blockPosition` section 坐标与 `lastSectionPos`，16 槽缓存 `inEntityTickingRange`；无观察者且非 `ServerPlayer` 时跳过 `ServerEntity.sendChanges` 包构造（首个观察者加入前刷新 `trackedDataValues`）。
 
 ### 2.5 可选：视线缓存跨 tick 复用
 
@@ -129,7 +128,6 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 | `general.logStartupStatus` | `true` | 配置加载/重载时输出一次生效状态 |
 | `ai.goalSelectorOptimization` | `true` | GoalSelector 调度优化 + Goal 标志位缓存 |
 | `ai.brainOptimization` | `true` | Brain 行为扁平缓存/运行位图/记忆条件缓存/过期记忆追踪/传感器排序/视线容量/POI 掩码 |
-| `ai.fastEntityDataAccess` | `true` | `SynchedEntityData` 热读跳过读写锁 |
 | `ai.fastEntityLookup` | `true` | `EntitySection` 原始列表直读、`forClass` 跳过 `tryCast`、`EntitySectionStorage` 直接坐标查表与大范围查询优化 |
 | `ai.fastEntityBroadphase` | `true` | 区块段内 2 格宽相网格（延迟分桶/状态桶/混合排序；大范围、稀疏或存在外部存入时回退原始列表） |
 | `ai.fastChunkLookup` | `true` | `Level.getChunk` 128 槽直映缓存 + `ServerChunkCache` 同 tick map 兜底 |
@@ -166,30 +164,26 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 ---
 
-## 五、正确性验证与实测（v1.2.0）
+## 五、正确性验证与实测（1.21.1-1.2.0）
 
 ### 5.1 正确性
 
-- **寻路逐节点一致**：Parrot 开放地形 `pathbench 40`：40/40 逐节点一致（413.19 → 326.65 µs）；39 条指令复杂障碍场 `pathbench 60`：60/60 逐节点一致（607.84 → 438.45 µs）。
-- **异步寻路实战校验**：模组包「圣地宗门 vs 秽灾」`verify 500`：`submitted=2078, path=2077, null=0, workerErrors=0, nonVanilla=0`，`checked=467, mismatches=0`。
-- **宽相索引校验**：`-Dfasterentity.bpVerify=true` 在生产服 1000 僵尸 + 50 村民压测中 **180 万+ 次查询，mismatches=0**。
-- **Brain 校验**：`-Dfasterentity.brainVerify=true` 60 万+ Brain tick 0 不一致；`-Dfasterentity.behaviorVerify=true` 200 万+ 次记忆条件命中 0 不一致。
-- **射线检测校验**：`-Dfasterentity.raycastVerify=true` 在生产服 1000 僵尸围场 20 s 中 **40 万+ 次** `BlockGetter.clip` 与不做空气跳过的原版等价实现逐字段（类型 / 方块坐标 / 方向 / 命中点 / inside）比对，mismatches=0；`/fasterentity status` 可查看 checked / mismatches。
-- **水生 / 两栖与 Brain 行为校验**：生产服自建水池 + 职业点村庄场景（鱼 / 海豚 / 守卫者 / 美西螈 / 海龟 + 无业村民与 2 级农民村民 + 30 个堆肥桶）40 s 内 `verify 100000`：`checked=1714, mismatches=0, workerErrors=0`；异步提交 `walk=297 / swim=1491 / amphibious=277`，`AcquirePoi=31 / YieldJobSite=1` 次异步请求，`brainBusy=7`（同导航归属冲突回退同步），全程无异常日志。
+- **单元测试**：`./gradlew test`（NeoForge ModDevGradle `unitTest` 环境）28 项 JUnit 5 测试全部通过（`FastBlockClip` / `EntityDistanceSorter` / `EntityBroadphase` / `BroadphaseScratch` / `ThreadPoolConfig`）。
+- **1.21.1 运行校验**（`FE_VERIFY_PROPS=fasterentity.raycastVerify,fasterentity.startVerify,fasterentity.sensorVerify` + `/fasterentity verify 30000`）：
+  - 1000 抗性 V 村民 + 50 僵尸（Brain 围场）：路径逐节点 `checked=24542, mismatches=0`；射线检测 `checked=118533, mismatches=0`；传感器查询校验 3 万次 0 不一致；起点小区域/完整区域校验 0 不一致；`workerErrors=0`，全程无异常日志。
+  - 水池 + 村庄场景（鱼 / 海豚 / 守卫者 / 美西螈 / 海龟 + 无业/2 级农民村民 + 30 堆肥桶）：`checked=1529, mismatches=0, workerErrors=0`；异步提交 `walk=262 / swim=1498 / amphibious=407`，`AcquirePoi=28`，无异常日志。
+- 1.20.1 历史验证（round17/round19）见 `_test/round17_result.md`、`_test/round19_result.md`。
 
-### 5.2 端到端性能（v1.2.0）
+### 5.2 端到端性能（1.21.1-1.2.0，NeoForge 开发服，auto 12 线程）
 
 | 场景 | OFF | ON | 变化 | 加速比 |
 | --- | ---: | ---: | ---: | ---: |
-| 1000 僵尸 + 50 抗性 V 村民（48×48 围场，16 线程） | 26.40 ms/tick | **11.30 ms/tick** | **−57.2%**（p95 −65.9%） | **2.34×** |
-| 1000 抗性 V 村民 Brain 场景（50 僵尸） | 67.26 ms/tick | **28.01 ms/tick** | **−58.4%** | **2.40×** |
-| 模组包「圣地宗门大战秽灾」（同场交替 ON/OFF） | 11.75 ms/tick | **4.30 ms/tick** | **−63.4%**（p95 −64.8%） | **2.74×** |
+| 1000 僵尸 + 50 抗性 V 村民（48×48 围场） | 23.92 ms/tick（p50 23.46） | **10.88 ms/tick（p50 10.33）** | **−54.5%** | **2.20×** |
+| 1000 抗性 V 村民 Brain 场景（50 僵尸） | 55.59 ms/tick（p50 54.99） | **16.13 ms/tick（p50 15.85）** | **−71.0%** | **3.45×** |
 
-- 模组包场景 ON 各阶段提交 507 / 1098 / 626 条飞行异步请求（16 线程，`workerErrors=0`），TPS≈20；双方 256 只 `xiesui` + 64 只 `huiwang` + 2 个 7 级 `huizai_node` 与宗门修士真实交战，存活稳定。
-- OFF 关闭全部 13 个优化开关与 `los=1`（1000 僵尸围场 3 对 ABBA 配对：OFF 26.40 → ON 11.30；Brain 场景 OFF 67.26 → ON 28.01）。
-- 1000 僵尸全开场景在最新新世界 spark profile 中约 **12~13 ms/tick**，剩余热点主要是原版/模组自身的 Goal 条件检查、`BlockCollisions`、`tryQueryIndexed`、射线检测与区块/实体 tick。
-- 第 19 轮追加优化（快照拷贝缓存/小区域起点/传感器直接扫描/`collisionExtendsVertically` 缓存/目标集延迟拷贝）在 BRAIN 1000 村民场景同场 A/B（旧 `4d6b510` vs 新，ABBA 2 对）：p50 27.45 → **24.80 ms（−9.7%）**，干净配对 avg 32.96 → **26.65 ms（−19.1%）**，`avgSnapshot` 54.6 → **38.7 µs（−29%）**；路径校验 checked=24601–25773 mismatches=0，传感器校验 3 万次 0 不一致，round17 水生/两栖+村庄 1592 条 0 不一致。详见 `_test/round19_result.md`。
-- 测试脚本与原始数据见 `_test/`：`round*_result.md`、`huizai_sect_result.md`、`hy_profiles/`、`paired_v110_result.txt` 等；宿主机波动会影响绝对值，逐节点/逐查询校验结果为准。
+- 同场同批实体交替 OFF/ON 各 3 块，每块 110 tick 稳定 + 4×1.5 s 采样；OFF 关闭全部 14 个运行期开关并设 `los=1`，ON = `resetflags`（`threads=0` 自动 12 线程）；`workerErrors=0`。
+- 测试环境：Gradle `runServer`（NeoForge 21.1.249，ModDevGradle 2.0.144，Java 21），`_test/neoforge_stress` datapack（pack_format 48，1.21.1 `active_effects` 格式）；脚本 `_test/neoforge_brain_ab.py` 与 `_test/neoforge_brain_ab.jsonl`。
+- 说明：1.21.1 为开发服（Mixin 走 Mojmap 名，无重映射）；绝对 MSPT 受宿主机频率影响，同场 OFF/ON 比例有效。
 
 ---
 
@@ -202,6 +196,7 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 - **快照一致性**：一次寻路看到提交瞬间的世界；之后的方块变化由下一次寻路处理；`maxStaleTicks` 允许短时复用已完成结果。
 - **碰撞/流体语义**：快照碰撞使用捕获的实体上下文，世界边界附近回退同步；依赖其它实体碰撞或自定义流体的生物可能回退/不适用异步；校验模式可发现差异。
 - **性能上限**：快照复制在主线程；搜索半径超过 `maxRadius` 或非空区块段超过 `maxSnapshotSections` 时回退同步。
+- **1.21.1 寻路类型**：快照评估器不走服务器 `PathTypeCache`，直接按快照方块状态复刻 1.21.1 规则并调用 NeoForge 方块/流体路径类型扩展点；`SynchedEntityData` 在 1.21.1 已无读写锁，因此移除了 1.20.1 的 `fastEntityDataAccess` mixin。
 - **线程安全**：工作线程只读 `PathSnapshot`（深拷贝 `PalettedContainer`）、`MobPathProfile` 与 `SnapshotCollisionContext`，不访问 `Level`/`ChunkAccess`/`Entity`/`BlockEntity`。
 - **客户端渲染**：不优化客户端渲染与实体动画/插值。
 
@@ -209,18 +204,20 @@ Minecraft 1.20.1 / Forge 47.x **生物 AI 加速模组**：多线程异步寻路
 
 ## 七、构建
 
-需要 JDK 17（ForgeGradle 6 在 1.20.1 线要求）。`gradle.properties` 中 `org.gradle.java.home` 默认指向本机 JDK 17，可按环境修改或删除并设置 `JAVA_HOME`。
+需要 JDK 21（NeoForge 21.1.x / ModDevGradle 2.0.144，Gradle Wrapper 9.2.1）。`gradle.properties` 中 `org.gradle.java.installations.paths` 指向本机可用 JDK 列表，可按环境调整。
 
 ```bash
-./gradlew test          # 纯逻辑单元测试（JUnit 5：排序/宽相打包/暂存扩容/射线裁剪）
-./gradlew build         # 产物 build/libs/fasterentity-1.2.0.jar（已 reobf），会先跑 test
+./gradlew test          # 纯逻辑单元测试（JUnit 5 + NeoForge unitTest 环境）
+./gradlew build         # 产物 build/libs/fasterentity-1.21.1-1.2.0.jar
 ./gradlew runServer     # 开发服务器（首次需 run/eula.txt 写入 eula=true）
 ./gradlew runClient     # 开发客户端
 ```
 
-CI：`.github/workflows/build.yml` 在 GitHub Actions（Ubuntu + JDK 17）上执行 `./gradlew build`（含单元测试）并上传 jar。
+本地验证：`FE_VERIFY_PROPS=fasterentity.raycastVerify,fasterentity.startVerify,fasterentity.sensorVerify ./gradlew runServer` 会把对应系统属性透传给开发服。
 
-诊断系统属性：`-Dfasterentity.bpVerify=true`（宽相逐查询对照）、`-Dfasterentity.brainVerify=true`（Brain 位图对照）、`-Dfasterentity.behaviorVerify=true`（行为记忆条件对照）、`-Dfasterentity.raycastVerify=true`（射线裁剪逐字段对照）。
+CI：`.github/workflows/build.yml` 在 GitHub Actions（Ubuntu + JDK 21）上执行 `./gradlew build`（含单元测试）并上传 jar。
+
+诊断系统属性：`-Dfasterentity.bpVerify=true`（宽相逐查询对照）、`-Dfasterentity.brainVerify=true`（Brain 位图对照）、`-Dfasterentity.behaviorVerify=true`（行为记忆条件对照）、`-Dfasterentity.raycastVerify=true`（射线裁剪逐字段对照）、`-Dfasterentity.startVerify=true`（小区域起点对照）、`-Dfasterentity.sensorVerify=true`（传感器查询对照）。
 
 ---
 
@@ -230,7 +227,7 @@ CI：`.github/workflows/build.yml` 在 GitHub Actions（Ubuntu + JDK 17）上执
 src/main/java/com/lisheng/fasterentity/
 ├── FasterEntity.java             模组入口（MODID=fasterentity，注册配置/日志）
 ├── config/
-│   ├── FasterEntityConfig.java   ForgeConfigSpec 定义
+│   ├── FasterEntityConfig.java   ModConfigSpec 定义
 │   └── FeatureFlags.java         volatile 运行期开关 + 线程数解析
 ├── async/
 │   ├── PathSnapshot.java         只读区块段快照 + 碰撞扫描
@@ -238,7 +235,9 @@ src/main/java/com/lisheng/fasterentity/
 │   ├── MobPathProfile.java       生物寻路参数/代价表快照
 │   ├── SnapshotPathEvaluator.java  快照评估器接口
 │   ├── SnapshotWalkEvaluator.java  无 Mob 依赖的 WalkNodeEvaluator 移植
-│   ├── SnapshotFlyEvaluator.java   无 Mob 依赖的 FlyNodeEvaluator 移植
+│   ├── SnapshotSwimEvaluator.java / SnapshotAmphibiousEvaluator.java
+│   ├── SnapshotPathTypeSupport.java 1.21.1 PathType/NeoForge 扩展点快照移植
+│   ├── SnapshotFlyEvaluator.java   无 Mob 依赖的 FlyNodeEvaluator 移植（继承 Walk 聚合）
 │   ├── FastPathFinder.java       对齐原版规则的快速 A*
 │   ├── AsyncPathRequest.java     请求状态
 │   ├── AsyncPathExecutor.java    有界线程池 + 背压
@@ -257,12 +256,12 @@ src/main/java/com/lisheng/fasterentity/
 │                                 SecondaryPoiSensorMixin, EntityMixin, LivingEntityMixin, LevelMixin,
 │                                 ServerChunkCacheMixin, ChunkMapMixin, TrackedEntityMixin, ServerEntityMixin,
 │                                 EntitySectionMixin, EntitySectionStorageMixin, BlockCollisionsMixin, BlockGetterMixin,
-│                                 LevelChunkSectionMixin, SynchedEntityDataMixin, SwimNodeEvaluatorAccessor,
+│                                 LevelChunkSectionMixin, SwimNodeEvaluatorAccessor,
 │                                 AmphibiousNodeEvaluatorAccessor + accessors
 ├── diag/PathStats.java           原子计数器与摘要
 ├── bench/AiBench.java            /fasterentity pathbench 基准
 ├── command/FasterEntityCommand.java  /fasterentity 命令
-└── event/                        mod/forge 总线事件（配置同步、停服关池）
+└── event/                        mod / NeoForge 游戏总线事件（配置同步、停服关池）
 ```
 
 ---

@@ -4,14 +4,15 @@ import com.lisheng.fasterentity.async.AsyncPathExecutor;
 import com.lisheng.fasterentity.config.FasterEntityConfig;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import com.lisheng.fasterentity.diag.PathStats;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * FasterEntity —— Minecraft 1.20.1 Forge 生物 AI 加速模组。
+ * FasterEntity —— Minecraft 1.21.1 NeoForge 生物 AI 加速模组。
  *
  * <p>两条主线：
  * <ul>
@@ -28,8 +29,8 @@ public class FasterEntity {
     public static final String MODID = "fasterentity";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
-    public FasterEntity() {
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, FasterEntityConfig.SPEC);
+    public FasterEntity(IEventBus modEventBus, ModContainer modContainer) {
+        modContainer.registerConfig(ModConfig.Type.COMMON, FasterEntityConfig.SPEC);
         // 配置此时尚未加载，applyConfig 会落回默认值；真正的同步发生在 ModEvents 的加载/重载事件里
         FeatureFlags.applyConfig();
     }
@@ -40,12 +41,11 @@ public class FasterEntity {
         if (!FeatureFlags.logStartupStatus) {
             return;
         }
-        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityData={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastBlockRaycast={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} brainBehaviors={} threads={} (auto={})"
+        LOGGER.info("[fasterentity] 配置已同步（{}）：goalSelector={} brain={} fastEntityLookup={} fastEntityBroadphase={} fastChunkLookup={} fastEntityBlockCache={} fastBlockCollisions={} fastBlockRaycast={} fastFluidCheck={} fastLadderCheck={} fastUnobservedTracking={} losCacheTicks={} asyncPath={} brainMoveTo={} brainBehaviors={} threads={} (auto={})"
                 + " maxRadius={} maxStaleTicks={} maxSnapshotSections={} maxPending={} verifyAlways={}",
             trigger,
             FeatureFlags.goalSelectorOptimization,
             FeatureFlags.brainOptimization,
-            FeatureFlags.fastEntityDataAccess,
             FeatureFlags.fastEntityLookup,
             FeatureFlags.fastEntityBroadphase,
             FeatureFlags.fastChunkLookup,
