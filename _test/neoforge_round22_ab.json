@@ -1,0 +1,58 @@
+[
+  {
+    "label": "legacy_0",
+    "mode": "false",
+    "avg": 36.52,
+    "p50": 28.7,
+    "p95": 90.06
+  },
+  {
+    "label": "mirror_0",
+    "mode": "true",
+    "avg": 31.62,
+    "p50": 26.06,
+    "p95": 64.18
+  },
+  {
+    "label": "mirror_1",
+    "mode": "true",
+    "avg": 25.94,
+    "p50": 22.92,
+    "p95": 46.73
+  },
+  {
+    "label": "legacy_1",
+    "mode": "false",
+    "avg": 32.83,
+    "p50": 24.56,
+    "p95": 71.59
+  },
+  {
+    "label": "legacy_2",
+    "mode": "false",
+    "avg": 32.08,
+    "p50": 23.2,
+    "p95": 91.2
+  },
+  {
+    "label": "mirror_2",
+    "mode": "true",
+    "avg": 29.29,
+    "p50": 25.41,
+    "p95": 57.5
+  },
+  {
+    "label": "mirror_3",
+    "mode": "true",
+    "avg": 34.88,
+    "p50": 30.54,
+    "p95": 70.61
+  },
+  {
+    "label": "legacy_3",
+    "mode": "false",
+    "avg": 52.51,
+    "p50": 37.34,
+    "p95": 146.36
+  }
+]

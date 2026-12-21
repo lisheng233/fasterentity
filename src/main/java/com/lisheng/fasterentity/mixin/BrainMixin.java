@@ -95,6 +95,43 @@ public abstract class BrainMixin implements BrainDuck {
     }
 
     // ------------------------------------------------------------------
+    // 运行中行为位图（同时作为 Behavior.Status.RUNNING 的快速镜像）
+    // ------------------------------------------------------------------
+
+    @Unique
+    private long[] fasterentity$ensureRunningBits(BehaviorControl[] all) {
+        long[] bits = this.fasterentity$runningBits;
+        if (bits == null) {
+            bits = new long[(all.length + 63) >>> 6];
+            for (int i = 0; i < all.length; i++) {
+                if (all[i].getStatus() == Behavior.Status.RUNNING) {
+                    bits[i >>> 6] |= 1L << (i & 63);
+                }
+            }
+            this.fasterentity$runningBits = bits;
+        }
+        return bits;
+    }
+
+    /** 校验模式：确认位图与行为真实状态一致，不一致时以真实状态修复位图。 */
+    @Unique
+    private static boolean fasterentity$verifyStatusBit(long[] bits, int idx, BehaviorControl behavior) {
+        long mask = 1L << (idx & 63);
+        int w = idx >>> 6;
+        boolean actual = behavior.getStatus() == Behavior.Status.RUNNING;
+        boolean mirrored = (bits[w] & mask) != 0L;
+        if (actual != mirrored) {
+            BrainOptDiag.record(false, "行为状态镜像不一致 idx=" + idx + " actual=" + actual + " mirrored=" + mirrored);
+            if (actual) {
+                bits[w] |= mask;
+            } else {
+                bits[w] &= ~mask;
+            }
+        }
+        return actual;
+    }
+
+    // ------------------------------------------------------------------
     // 行为表扁平缓存
     // ------------------------------------------------------------------
 
@@ -176,17 +213,6 @@ public abstract class BrainMixin implements BrainDuck {
         this.fasterentity$runningBits = null;
     }
 
-    @Unique
-    private void fasterentity$markRunning(int index) {
-        long[] bits = this.fasterentity$runningBits;
-        if (bits != null) {
-            int w = index >>> 6;
-            if (w < bits.length) {
-                bits[w] |= 1L << (index & 63);
-            }
-        }
-    }
-
     @Inject(method = "addActivityAndRemoveMemoriesWhenStopped", at = @At("TAIL"))
     private void fasterentity$afterAddActivity(Activity activity, com.google.common.collect.ImmutableList<?> behaviors,
                                            Set<?> requirements, Set<?> memoriesToErase, CallbackInfo ci) {
@@ -202,6 +228,8 @@ public abstract class BrainMixin implements BrainDuck {
     @Inject(method = "tickEachRunningBehavior", at = @At("HEAD"), cancellable = true)
     private void fasterentity$tickEachRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
+            // 关闭期间原版会直接改写行为状态：丢弃镜像位图，重新开启时按真实状态重建
+            this.fasterentity$runningBits = null;
             return;
         }
         BehaviorControl[] all = this.fasterentity$allBehaviors;
@@ -209,18 +237,10 @@ public abstract class BrainMixin implements BrainDuck {
             this.fasterentity$rebuildBehaviorCache();
             all = this.fasterentity$allBehaviors;
         }
-        long[] bits = this.fasterentity$runningBits;
-        if (bits == null) {
-            bits = new long[(all.length + 63) >>> 6];
-            for (int i = 0; i < all.length; i++) {
-                if (all[i].getStatus() == Behavior.Status.RUNNING) {
-                    bits[i >>> 6] |= 1L << (i & 63);
-                }
-            }
-            this.fasterentity$runningBits = bits;
-        }
+        long[] bits = this.fasterentity$ensureRunningBits(all);
         if (BrainOptDiag.VERIFY) {
             bits = this.fasterentity$verifyRunningBits(all, bits);
+            this.fasterentity$runningBits = bits;
         }
         long gameTime = level.getGameTime();
         for (int w = 0, wn = bits.length; w < wn; w++) {
@@ -252,6 +272,7 @@ public abstract class BrainMixin implements BrainDuck {
     @Inject(method = "startEachNonRunningBehavior", at = @At("HEAD"), cancellable = true)
     private void fasterentity$startEachNonRunningBehavior(ServerLevel level, LivingEntity entity, CallbackInfo ci) {
         if (!FeatureFlags.brainOptimization) {
+            this.fasterentity$runningBits = null;
             return;
         }
         BehaviorControl[][] groups = this.fasterentity$groupBehaviors;
@@ -259,8 +280,10 @@ public abstract class BrainMixin implements BrainDuck {
             this.fasterentity$rebuildBehaviorCache();
             groups = this.fasterentity$groupBehaviors;
         }
-        IdentityHashMap<Activity, int[]> byActivity = this.fasterentity$groupsByActivity;
+        // 用运行中位图替代逐个 behavior.getStatus() 的虚调用（位图在 start/tick/stopAll 处同步维护）
+        long[] bits = this.fasterentity$ensureRunningBits(this.fasterentity$allBehaviors);
         long gameTime = level.getGameTime();
+        IdentityHashMap<Activity, int[]> byActivity = this.fasterentity$groupsByActivity;
 
         // 收集当前激活活动的分组列表（activeActivities 通常只有 1~2 个）
         int needed = this.activeActivities.size();
@@ -299,11 +322,16 @@ public abstract class BrainMixin implements BrainDuck {
                 BehaviorControl[] behaviors = groups[group];
                 int offset = offsets[group];
                 for (int i = 0, n = behaviors.length; i < n; i++) {
+                    int idx = offset + i;
+                    long mask = 1L << (idx & 63);
+                    int word = idx >>> 6;
                     BehaviorControl behavior = behaviors[i];
-                    if (behavior.getStatus() == Behavior.Status.STOPPED) {
-                        if (behavior.tryStart(level, entity, gameTime)) {
-                            this.fasterentity$markRunning(offset + i);
-                        }
+                    boolean running = (bits[word] & mask) != 0L;
+                    if (BrainOptDiag.VERIFY) {
+                        running = fasterentity$verifyStatusBit(bits, idx, behavior);
+                    }
+                    if (!running && behavior.tryStart(level, entity, gameTime)) {
+                        bits[word] |= mask;
                     }
                 }
             }
@@ -329,11 +357,16 @@ public abstract class BrainMixin implements BrainDuck {
             BehaviorControl[] behaviors = groups[bestGroup];
             int offset = offsets[bestGroup];
             for (int i = 0, n = behaviors.length; i < n; i++) {
+                int idx = offset + i;
+                long mask = 1L << (idx & 63);
+                int word = idx >>> 6;
                 BehaviorControl behavior = behaviors[i];
-                if (behavior.getStatus() == Behavior.Status.STOPPED) {
-                    if (behavior.tryStart(level, entity, gameTime)) {
-                        this.fasterentity$markRunning(offset + i);
-                    }
+                boolean running = (bits[word] & mask) != 0L;
+                if (BrainOptDiag.VERIFY) {
+                    running = fasterentity$verifyStatusBit(bits, idx, behavior);
+                }
+                if (!running && behavior.tryStart(level, entity, gameTime)) {
+                    bits[word] |= mask;
                 }
             }
         }

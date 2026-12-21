@@ -85,7 +85,7 @@ Minecraft 1.21.1 / NeoForge 21.1.x **生物 AI 加速模组**：多线程异步�
 
 ### 2.3 Brain 行为、记忆与传感器
 
-- **行为表扁平缓存 + 运行行为位图**：`BrainMixin` 按活动缓存 `Activity[] + BehaviorControl[][] + BehaviorControl[]` 与分组下标索引；`startEachNonRunningBehavior` 只遍历当前激活活动的分组；`long[]` 运行位图让 `tickEachRunningBehavior` 只按位图升序调用 `tickOrStop`（顺序与原版 `getRunningBehaviors()` 一致）。
+- **行为表扁平缓存 + 运行行为位图**：`BrainMixin` 按活动缓存 `Activity[] + BehaviorControl[][] + BehaviorControl[]` 与分组下标索引；`startEachNonRunningBehavior` 只遍历当前激活活动的分组；`long[]` 运行位图同时作为 `Behavior.Status.RUNNING` 的镜像：起始循环直接读位图跳过已运行行为（省去逐个 `getStatus()` 虚调用），`tickEachRunningBehavior` 只按位图升序调用 `tickOrStop`（顺序与原版 `getRunningBehaviors()` 一致）。关闭 `brain` 或重建缓存时按真实状态重建位图；`-Dfasterentity.brainVerify=true` 会在起始与运行循环逐位校验并修复不一致。
 - **行为记忆条件版本缓存**（`BehaviorMixin`）：`BrainMixin` 维护记忆版本号（`setMemoryInternal` / `clearMemories` / 过期擦除时递增），`Behavior#hasRequiredMemories` 按「实体身份 + 记忆版本」缓存布尔结果。
 - **IdentityHashMap 记忆表 + 过期记忆追踪**：`Brain` 构造完成后将 `memories` 替换为 `IdentityHashMap`；只追踪 `canExpire()` 的记忆，`forgetOutdatedMemories` 跳过永久记忆。
 - **最近活体传感器排序**：`NearestLivingEntitySensorMixin` 先计算 `distanceToSqr` 原始位模式 long，`EntityDistanceSorter` 用稳定 LSD 基数排序（n > 64）/ 插入排序（n ≤ 64），n ≤ 16 走原版，结果与 TimSort 完全一致（含等距顺序）。查询本身改为通过 `LevelEntityGetterAdapter` 的 `EntitySectionStorage` 直接遍历各区块段的 `byClass(LivingEntity.class)` 列表（`EntitySectionIndexDuck.fasterentity$collectLivingInBox`，内联存活/排除/AABB 过滤），省去 `getEntitiesOfClass` 的 `EntityTypeTest`、消费者 lambda 与 `EntityAccess` 接口调用，顺序与原版一致；`-Dfasterentity.sensorVerify=true` 时对照原版查询逐元素校验。
