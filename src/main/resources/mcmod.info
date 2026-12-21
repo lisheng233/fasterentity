@@ -1,0 +1,20 @@
+[
+  {
+    "modid": "fasterentity",
+    "name": "FasterEntity",
+    "description": "Minecraft 1.12.2 Forge entity AI and world query optimizations: EntityAITasks mirror scheduler, O(n) nearest-target selection, chunk-section entity broadphase, collision/block-state fast paths, per-search pathfinding block/node cache, village door scan, lock-free synced entity data and Forge tick fast paths. Requires MixinBooter.",
+    "version": "1.12.2-1.0.0",
+    "mcversion": "1.12.2",
+    "authorList": [
+      "lisheng233",
+      "deepseek"
+    ],
+    "credits": "",
+    "logoFile": "",
+    "url": "https://github.com/lisheng233/fasterentity",
+    "updateUrl": "",
+    "dependencies": [
+      "mixinbooter"
+    ]
+  }
+]

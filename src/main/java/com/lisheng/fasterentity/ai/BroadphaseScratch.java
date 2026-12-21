@@ -1,6 +1,6 @@
 package com.lisheng.fasterentity.ai;
 
-/** 宽相查询的线程本地暂存（匹配实体 + 排序键），可重入时临时新建。 */
+/** Scratch buffers for broadphase queries (one per section index; temporary fallback on reentrancy). */
 public final class BroadphaseScratch {
 
     public Object[] entities = new Object[32];

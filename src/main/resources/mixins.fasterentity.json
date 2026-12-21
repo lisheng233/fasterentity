@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.lisheng.fasterentity.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "refmap": "mixins.fasterentity.refmap.json",
+  "mixins": [
+    "BlockMixin",
+    "ChunkMixin",
+    "ClassInheritanceMultiMapMixin",
+    "DimensionManagerMixin",
+    "EntityAIFindEntityNearestMixin",
+    "EntityAIFindEntityNearestPlayerMixin",
+    "EntityAINearestAttackableTargetMixin",
+    "EntityAITasksMixin",
+    "EntityDataManagerMixin",
+    "EntityMixin",
+    "ForgeChunkManagerMixin",
+    "PathNavigateGroundMixin",
+    "PathNavigateMixin",
+    "VillageCollectionMixin",
+    "WalkNodeProcessorMixin",
+    "WorldMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

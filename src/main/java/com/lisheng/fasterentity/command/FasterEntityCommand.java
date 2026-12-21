@@ -1,322 +1,249 @@
 package com.lisheng.fasterentity.command;
 
-import com.lisheng.fasterentity.FasterEntity;
-import com.lisheng.fasterentity.ai.FastBlockClip;
-import com.lisheng.fasterentity.async.AsyncPathExecutor;
-import com.lisheng.fasterentity.bench.AiBench;
+import com.lisheng.fasterentity.config.FasterEntityConfig;
 import com.lisheng.fasterentity.config.FeatureFlags;
-import com.lisheng.fasterentity.diag.PathStats;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
+import com.lisheng.fasterentity.diag.PerfStats;
+import com.lisheng.fasterentity.diag.SamplingProfiler;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
 import net.minecraft.server.MinecraftServer;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentString;
 
+import javax.annotation.Nullable;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
-/**
- * {@code /fasterentity <status|stats|verify|pathbench|perf|toggle|resetflags>}，需要权限等级 2。
- */
-@Mod.EventBusSubscriber(modid = FasterEntity.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class FasterEntityCommand {
+/** /fasterentity <help|status|perf|toggle <flag> <true|false>|resetflags|sample <seconds>> */
+public class FasterEntityCommand extends CommandBase {
 
-    private FasterEntityCommand() {
+    private static final List<String> TOGGLE_NAMES = Arrays.asList(
+        "aiTasks", "entityQuery", "broadphase", "collision", "chunkLookup", "villageScan", "entityData", "pathOpt", "tickOpt", "verify");
+
+    @Override
+    public String getName() {
+        return "fasterentity";
     }
 
-    @SubscribeEvent
-    public static void onRegisterCommands(RegisterCommandsEvent event) {
-        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
-        dispatcher.register(Commands.literal("fasterentity")
-            .requires(source -> source.hasPermission(2))
-            .executes(ctx -> status(ctx.getSource()))
-            .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
-            .then(Commands.literal("stats")
-                .executes(ctx -> stats(ctx.getSource()))
-                .then(Commands.literal("reset").executes(ctx -> resetStats(ctx.getSource()))))
-            .then(Commands.literal("verify")
-                .then(Commands.argument("count", IntegerArgumentType.integer(0, 1_000_000))
-                    .executes(ctx -> verify(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count")))))
-            .then(Commands.literal("pathbench")
-                .executes(ctx -> pathBench(ctx.getSource(), 40))
-                .then(Commands.argument("iterations", IntegerArgumentType.integer(5, 500))
-                    .executes(ctx -> pathBench(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "iterations")))))
-            .then(Commands.literal("perf").executes(ctx -> perf(ctx.getSource())))
-            .then(Commands.literal("toggle")
-                .then(Commands.literal("async")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleAsync(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("brainMoveTo")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleBrainMoveTo(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("brainBehaviors")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleBrainBehaviors(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("goal")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleGoal(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("brain")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleBrain(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("data")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleData(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("lookup")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleLookup(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("broadphase")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleBroadphase(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("chunk")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleChunk(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("blockcache")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleBlockCache(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("collision")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleCollision(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("raycast")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleRaycast(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("fluid")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleFluid(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("ladder")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleLadder(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("tracking")
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> toggleTracking(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
-                .then(Commands.literal("los")
-                    .then(Commands.argument("ticks", IntegerArgumentType.integer(1, 20))
-                        .executes(ctx -> toggleLos(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ticks"))))))
-            .then(Commands.literal("resetflags").executes(ctx -> resetFlags(ctx.getSource()))));
+    @Override
+    public List<String> getAliases() {
+        return Collections.singletonList("fe");
     }
 
-    private static int status(CommandSourceStack source) {
-        send(source, "=== FasterEntity 状态 ===");
-        send(source, String.format(Locale.ROOT,
-            "开关: asyncPath=%s goalSelector=%s brain=%s brainMoveTo=%s brainBehaviors=%s fastEntityData=%s fastEntityLookup=%s fastEntityBroadphase=%s fastChunkLookup=%s fastEntityBlockCache=%s fastBlockCollisions=%s fastBlockRaycast=%s fastFluidCheck=%s fastLadderCheck=%s fastUnobservedTracking=%s losCacheTicks=%d",
-            FeatureFlags.asyncPathfinding, FeatureFlags.goalSelectorOptimization,
-            FeatureFlags.brainOptimization, FeatureFlags.asyncBrainMoveTo, FeatureFlags.asyncBrainBehaviors, FeatureFlags.fastEntityDataAccess,
-            FeatureFlags.fastEntityLookup, FeatureFlags.fastEntityBroadphase, FeatureFlags.fastChunkLookup,
-            FeatureFlags.fastEntityBlockCache, FeatureFlags.fastBlockCollisions, FeatureFlags.fastBlockRaycast,
-            FeatureFlags.fastFluidCheck,
-            FeatureFlags.fastLadderCheck, FeatureFlags.fastUnobservedTracking,
-            FeatureFlags.effectiveLosCacheTicks()));
-        send(source, String.format(Locale.ROOT,
-            "工作线程池: configured=%d auto=%d | poolThreads=%d active=%d queue=%d inFlight=%d | 上限: maxRadius=%d maxStaleTicks=%d maxSnapshotSections=%d maxPending=%d",
-            FeatureFlags.asyncThreadsConfigured, FeatureFlags.resolveWorkerThreads(),
-            AsyncPathExecutor.workerThreads(), AsyncPathExecutor.activeWorkers(),
-            AsyncPathExecutor.queueSize(), AsyncPathExecutor.inFlightTasks(),
-            FeatureFlags.asyncMaxRadius, FeatureFlags.asyncMaxStaleTicks,
-            FeatureFlags.asyncMaxSnapshotSections, FeatureFlags.asyncMaxPendingTasks));
-        sendStats(source);
-        send(source, "校验模式: verifyAlways=" + FeatureFlags.asyncVerifyAlways
-            + " 临时剩余=" + PathStats.verifyRemaining.get()
-            + "（/fasterentity verify <次数> 可临时开启逐节点对比）");
-        send(source, "射线检测校验: checked=" + FastBlockClip.verifyChecks()
-            + " mismatches=" + FastBlockClip.verifyMismatches()
-            + "（-Dfasterentity.raycastVerify=true 时逐次对照原版等价实现）");
-        return 1;
+    @Override
+    public String getUsage(ICommandSender sender) {
+        return "/fasterentity <help|status|perf|toggle <flag> <true|false>|resetflags|sample <seconds>>";
     }
 
-    private static int stats(CommandSourceStack source) {
-        sendStats(source);
-        return 1;
+    @Override
+    public int getRequiredPermissionLevel() {
+        return 2;
     }
 
-    private static void sendStats(CommandSourceStack source) {
-        send(source, "请求: submitted=" + PathStats.submitted.get()
-            + " path=" + PathStats.completedPath.get()
-            + " null=" + PathStats.completedNull.get()
-            + " autoApplied=" + PathStats.autoApplied.get()
-            + " consumedExact=" + PathStats.consumedExact.get()
-            + " consumedStale=" + PathStats.consumedStale.get()
-            + " superseded=" + PathStats.superseded.get()
-            + " cancelledByStop=" + PathStats.cancelledByStop.get()
-            + " workerErrors=" + PathStats.workerExceptions.get());
-        send(source, "回退同步: nonVanilla=" + PathStats.fallbackNonVanilla.get()
-            + " brainMob=" + PathStats.fallbackBrainMob.get()
-            + " brainBusy=" + PathStats.fallbackBrainBusy.get()
-            + " offThread=" + PathStats.fallbackNotServerThread.get()
-            + " radius=" + PathStats.fallbackRadius.get()
-            + " border=" + PathStats.fallbackBorder.get()
-            + " sections=" + PathStats.fallbackSections.get()
-            + " queue=" + PathStats.fallbackQueue.get()
-            + " other=" + PathStats.fallbackOther.get());
-        send(source, String.format(Locale.ROOT,
-            "耗时: avgSnapshot=%.1f us avgCompute=%.1f us maxCompute=%.1f us avgSections=%.1f",
-            PathStats.avgSnapshotMicros(), PathStats.avgComputeMicros(),
-            PathStats.maxComputeMicros(),
-            PathStats.snapshotRequests.get() == 0 ? 0.0D
-                : (double) PathStats.snapshotSections.get() / (double) PathStats.snapshotRequests.get()));
-        send(source, "校验: checked=" + PathStats.verifyChecked.get()
-            + " mismatches=" + PathStats.verifyMismatches.get());
-        send(source, "Brain 行为异步请求: acquirePoi=" + PathStats.brainAcquirePoiAsync.get()
-            + " yieldJobSite=" + PathStats.brainYieldJobSiteAsync.get());
-        send(source, "寻路器异步提交: walk=" + PathStats.asyncWalk.get()
-            + " fly=" + PathStats.asyncFly.get()
-            + " swim=" + PathStats.asyncSwim.get()
-            + " amphibious=" + PathStats.asyncAmphibious.get());
+    private static void send(ICommandSender sender, String msg) {
+        sender.sendMessage(new TextComponentString("[FasterEntity] " + msg));
     }
 
-    private static int resetStats(CommandSourceStack source) {
-        PathStats.reset();
-        send(source, "FasterEntity 统计与校验日志配额已清零。");
-        return 1;
+    @Override
+    public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
+        if (args.length == 0 || "help".equalsIgnoreCase(args[0])) {
+            send(sender, getUsage(sender));
+            return;
+        }
+        String sub = args[0].toLowerCase();
+        if ("status".equalsIgnoreCase(sub)) {
+            send(sender, "version=" + com.lisheng.fasterentity.FasterEntity.VERSION
+                + " config=" + FasterEntityConfig.configFile().getAbsolutePath());
+            send(sender, "flags: " + FeatureFlags.describe());
+            return;
+        }
+        if ("perf".equalsIgnoreCase(sub)) {
+            send(sender, PerfStats.summarize(server));
+            return;
+        }
+        if ("resetflags".equalsIgnoreCase(sub)) {
+            FeatureFlags.resetToConfig();
+            send(sender, "restored config flags: " + FeatureFlags.describe());
+            return;
+        }
+        if ("toggle".equalsIgnoreCase(sub)) {
+            if (args.length < 3) {
+                send(sender, "usage: /fasterentity toggle <" + String.join("|", TOGGLE_NAMES) + "> <true|false>");
+                return;
+            }
+            boolean value = "true".equalsIgnoreCase(args[2]) || "on".equalsIgnoreCase(args[2]);
+            if (applyToggle(args[1], value)) {
+                send(sender, args[1] + " = " + value + " (runtime)");
+            } else {
+                send(sender, "unknown flag: " + args[1]);
+            }
+            return;
+        }
+        if ("devspawn".equalsIgnoreCase(sub)) {
+            if (!Boolean.getBoolean("fasterentity.devtest")) {
+                send(sender, "devtest disabled");
+                return;
+            }
+            int villagers = args.length > 1 ? safeInt(args[1], 1000) : 1000;
+            int zombies = args.length > 2 ? safeInt(args[2], 50) : 50;
+            scheduleStressSpawn(server, villagers, zombies);
+            send(sender, "scheduled stress spawn: villagers=" + villagers + " zombies=" + zombies);
+            return;
+        }
+        if ("sample".equalsIgnoreCase(sub)) {
+            int seconds = 15;
+            if (args.length >= 2) {
+                try {
+                    seconds = Integer.parseInt(args[1]);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            if (SamplingProfiler.start(server, seconds)) {
+                send(sender, "sampler started for " + seconds + "s (results in latest.log)");
+            } else {
+                send(sender, "sampler already running");
+            }
+            return;
+        }
+        send(sender, "unknown subcommand: " + args[0]);
+        send(sender, getUsage(sender));
     }
 
-    private static int verify(CommandSourceStack source, int count) {
-        PathStats.verifyRemaining.set(count);
-        PathStats.verifyLogBudget.set(6);
-        if (count == 0) {
-            send(source, "已关闭临时校验；下一次异步寻路不再同步对比原版。");
+    private static net.minecraftforge.common.ForgeChunkManager.Ticket devTicket;
+
+    private static void ensureDevTicket(net.minecraft.world.World world) {
+        if (devTicket != null) {
+            return;
+        }
+        net.minecraftforge.common.ForgeChunkManager.Ticket ticket =
+            net.minecraftforge.common.ForgeChunkManager.requestTicket(
+                com.lisheng.fasterentity.FasterEntity.instance, world,
+                net.minecraftforge.common.ForgeChunkManager.Type.NORMAL);
+        if (ticket == null) {
+            com.lisheng.fasterentity.FasterEntity.LOGGER.warn("[fasterentity] dev ticket request returned null");
+            return;
+        }
+        ticket.setChunkListDepth(64);
+        net.minecraft.util.math.BlockPos spawn = world.getSpawnPoint();
+        int cx = spawn.getX() >> 4;
+        int cz = spawn.getZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                net.minecraftforge.common.ForgeChunkManager.forceChunk(ticket,
+                    new net.minecraft.util.math.ChunkPos(cx + dx, cz + dz));
+            }
+        }
+        devTicket = ticket;
+        com.lisheng.fasterentity.FasterEntity.LOGGER.info("[fasterentity] dev persistent ticket forced chunks around {},{}", cx, cz);
+    }
+
+    private static int safeInt(String s, int fallback) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static void scheduleStressSpawn(final MinecraftServer server, final int villagers, final int zombies) {
+        server.addScheduledTask(new Runnable() {
+            @Override
+            public void run() {
+                net.minecraft.world.World world = server.getWorld(0);
+                ensureDevTicket(world);
+                net.minecraft.util.math.BlockPos spawn = world.getSpawnPoint();
+                int baseX = spawn.getX() - 24;
+                int baseZ = spawn.getZ() - 24;
+                java.util.List<net.minecraft.entity.Entity> existing =
+                    new java.util.ArrayList<net.minecraft.entity.Entity>(world.loadedEntityList);
+                for (net.minecraft.entity.Entity e : existing) {
+                    if (!(e instanceof net.minecraft.entity.player.EntityPlayer)) {
+                        world.removeEntityDangerously(e);
+                    }
+                }
+                int spawnedV = 0;
+                int grid = (int) Math.ceil(Math.sqrt(villagers));
+                double spacing = 46.0D / Math.max(1, grid);
+                for (int i = 0; i < villagers; i++) {
+                    double x = baseX + 2.0D + (i % grid + 0.5D) * spacing;
+                    double z = baseZ + 2.0D + (i / grid + 0.5D) * spacing;
+                    double y = world.getHeight((int) Math.floor(x), (int) Math.floor(z));
+                    net.minecraft.entity.passive.EntityVillager villager =
+                        new net.minecraft.entity.passive.EntityVillager(world);
+                    villager.setLocationAndAngles(x, y, z, 0.0F, 0.0F);
+                    villager.enablePersistence();
+                    net.minecraft.entity.ai.attributes.IAttributeInstance maxHealth =
+                        villager.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.MAX_HEALTH);
+                    if (maxHealth != null) {
+                        maxHealth.setBaseValue(100.0D);
+                    }
+                    villager.setHealth(100.0F);
+                    villager.addPotionEffect(new net.minecraft.potion.PotionEffect(
+                        net.minecraft.init.MobEffects.RESISTANCE, 1000000, 4, false, false));
+                    if (world.spawnEntity(villager)) {
+                        spawnedV++;
+                    }
+                }
+                int spawnedZ = 0;
+                for (int i = 0; i < zombies; i++) {
+                    double x = baseX + 18.0D + (i % 10) * 1.2D;
+                    double z = baseZ + 18.0D + (i / 10) * 1.2D;
+                    double y = world.getHeight((int) Math.floor(x), (int) Math.floor(z));
+                    net.minecraft.entity.monster.EntityZombie zombie = new net.minecraft.entity.monster.EntityZombie(world);
+                    zombie.setLocationAndAngles(x, y, z, 0.0F, 0.0F);
+                    zombie.enablePersistence();
+                    if (world.spawnEntity(zombie)) {
+                        spawnedZ++;
+                    }
+                }
+                com.lisheng.fasterentity.FasterEntity.LOGGER.info(
+                    "[fasterentity] devspawn done: villagers={} zombies={} spawn={},{},{}",
+                    spawnedV, spawnedZ, spawn.getX(), spawn.getY(), spawn.getZ());
+            }
+        });
+    }
+
+    private static boolean applyToggle(String name, boolean value) {
+        if ("aiTasks".equalsIgnoreCase(name)) {
+            FeatureFlags.aiTaskOptimization = value;
+        } else if ("entityQuery".equalsIgnoreCase(name)) {
+            FeatureFlags.entityQueryOptimization = value;
+        } else if ("broadphase".equalsIgnoreCase(name)) {
+            FeatureFlags.entityBroadphase = value;
+        } else if ("collision".equalsIgnoreCase(name)) {
+            FeatureFlags.collisionOptimization = value;
+        } else if ("entityData".equalsIgnoreCase(name)) {
+            FeatureFlags.fastEntityData = value;
+        } else if ("pathOpt".equalsIgnoreCase(name)) {
+            FeatureFlags.pathOptimization = value;
+        } else if ("chunkLookup".equalsIgnoreCase(name)) {
+            FeatureFlags.chunkLookupOptimization = value;
+        } else if ("villageScan".equalsIgnoreCase(name)) {
+            FeatureFlags.villageScanOptimization = value;
+        } else if ("tickOpt".equalsIgnoreCase(name)) {
+            FeatureFlags.tickOptimization = value;
+        } else if ("verify".equalsIgnoreCase(name)) {
+            FeatureFlags.verifyMode = value;
         } else {
-            send(source, "接下来 " + count + " 次异步寻路将在主线程额外计算原版路径并逐节点比对；"
-                + "完成后用 /fasterentity status 查看 checked / mismatches。校验期间主线程开销会增大。");
+            return false;
         }
-        return 1;
+        return true;
     }
 
-    private static int pathBench(CommandSourceStack source, int iterations) {
-        int iters = Math.max(5, Math.min(iterations, 500));
-        send(source, "开始寻路基准（迭代 " + iters + " 次，含预热共约 " + (iters + 8)
-            + " 轮原版+快速计算，主线程会卡顿约 0.2~2 秒）...");
-        List<String> lines = AiBench.pathBench(source.getLevel(), source.getPosition(), iters);
-        for (String line : lines) {
-            send(source, line);
+    @Override
+    public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
+                                          @Nullable BlockPos pos) {
+        if (args.length == 1) {
+            return getListOfStringsMatchingLastWord(args, "help", "status", "perf", "toggle", "resetflags", "sample");
         }
-        return 1;
-    }
-
-    private static int perf(CommandSourceStack source) {
-        MinecraftServer server = source.getServer();
-        long[] times = server.tickTimes;
-        long[] copy = Arrays.copyOf(times, times.length);
-        Arrays.sort(copy);
-        double avgMs = server.getAverageTickTime();
-        double p50Ms = copy[copy.length / 2] / 1_000_000.0D;
-        double p95Ms = copy[(int) Math.min(copy.length - 1, Math.floor(copy.length * 0.95D))] / 1_000_000.0D;
-        double maxMs = copy[copy.length - 1] / 1_000_000.0D;
-        double tps = avgMs <= 0.0D ? 20.0D : Math.min(20.0D, 1000.0D / Math.max(avgMs, 50.0D));
-        send(source, String.format(Locale.ROOT,
-            "== 服务器 tick 性能（最近 100 tick）== tickCount=%d avg=%.2f ms p50=%.2f ms p95=%.2f ms max=%.2f ms ~TPS=%.2f",
-            server.getTickCount(), avgMs, p50Ms, p95Ms, maxMs, tps));
-        send(source, "提示：/fasterentity toggle <async|brainMoveTo|brainBehaviors|goal|brain|data|lookup|broadphase|chunk|blockcache|collision|raycast|fluid|ladder|tracking|los> ... 可在运行期开关单项做 A/B；resetflags 恢复配置文件值。");
-        return 1;
-    }
-
-    private static int toggleAsync(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.asyncPathfinding = enabled;
-        send(source, "asyncPathfinding = " + enabled + "（运行期生效，重启或 /fasterentity resetflags 后恢复配置值）");
-        return 1;
-    }
-
-    private static int toggleBrainMoveTo(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.asyncBrainMoveTo = enabled;
-        send(source, "asyncBrainMoveTo = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleBrainBehaviors(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.asyncBrainBehaviors = enabled;
-        send(source, "asyncBrainBehaviors = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleGoal(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.goalSelectorOptimization = enabled;
-        send(source, "goalSelectorOptimization = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleBrain(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.brainOptimization = enabled;
-        send(source, "brainOptimization = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleData(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastEntityDataAccess = enabled;
-        send(source, "fastEntityDataAccess = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleLookup(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastEntityLookup = enabled;
-        send(source, "fastEntityLookup = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleBroadphase(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastEntityBroadphase = enabled;
-        send(source, "fastEntityBroadphase = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleChunk(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastChunkLookup = enabled;
-        send(source, "fastChunkLookup = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleBlockCache(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastEntityBlockCache = enabled;
-        send(source, "fastEntityBlockCache = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleCollision(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastBlockCollisions = enabled;
-        send(source, "fastBlockCollisions = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleRaycast(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastBlockRaycast = enabled;
-        send(source, "fastBlockRaycast = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleFluid(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastFluidCheck = enabled;
-        send(source, "fastFluidCheck = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleLadder(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastLadderCheck = enabled;
-        send(source, "fastLadderCheck = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleTracking(CommandSourceStack source, boolean enabled) {
-        FeatureFlags.fastUnobservedTracking = enabled;
-        send(source, "fastUnobservedTracking = " + enabled + "（运行期生效）");
-        return 1;
-    }
-
-    private static int toggleLos(CommandSourceStack source, int ticks) {
-        FeatureFlags.lineOfSightCacheTicks = ticks;
-        send(source, "lineOfSightCacheTicks = " + FeatureFlags.effectiveLosCacheTicks() + "（运行期生效）");
-        return 1;
-    }
-
-    private static int resetFlags(CommandSourceStack source) {
-        FasterEntity.onConfigChanged("command-resetflags");
-        send(source, "运行期开关已恢复为当前配置文件的值。");
-        return 1;
-    }
-
-    private static void send(CommandSourceStack source, String message) {
-        source.sendSuccess(() -> Component.literal(message), false);
+        if (args.length == 2 && "toggle".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, TOGGLE_NAMES);
+        }
+        if (args.length == 3 && "toggle".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, "true", "false");
+        }
+        return Collections.emptyList();
     }
 }

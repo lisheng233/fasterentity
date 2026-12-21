@@ -1,13 +1,13 @@
 build/
-logs/
 run/
 runClient/
 .gradle/
 *.log
 .idea/
 bin/
-prod-test/
-_test/_mods/
+server/
+local-repo/
+libs/
 _test/_tmp/
-/net/
+
 __pycache__/

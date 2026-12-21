@@ -1,4 +1,0 @@
-{"label": "OLD_1", "jar": "OLD", "avg": 31.16, "p50": 26.51, "p95": 77.97, "tps": 19.97, "submitted": 15989, "workerErrors": 0, "avgSnapshot": 56.6, "avgSections": 62.5}
-{"label": "NEW_1", "jar": "NEW", "avg": 37.5, "p50": 25.52, "p95": 70.06, "tps": 19.88, "submitted": 16298, "workerErrors": 0, "avgSnapshot": 40.7, "avgSections": 62.5}
-{"label": "NEW_2", "jar": "NEW", "avg": 26.65, "p50": 24.08, "p95": 37.36, "tps": 20.07, "submitted": 16302, "workerErrors": 0, "avgSnapshot": 36.6, "avgSections": 62.6}
-{"label": "OLD_2", "jar": "OLD", "avg": 32.96, "p50": 28.38, "p95": 75.84, "tps": 20.07, "submitted": 16190, "workerErrors": 0, "avgSnapshot": 52.5, "avgSections": 62.5}
