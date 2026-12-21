@@ -47,10 +47,11 @@
 - 异步统计：ON submitted=15585–15646、path=15562–15621、null=0、workerErrors=0；avgSnap≈38.7–46.1 µs、avgCompute≈920–1151 µs、sections=62.5。
 - OFF 时 TPS 仅 9.9–12.2（avg 82–100 ms/tick），ON 恢复 20 TPS 左右。
 
-### 1.3 异常：同 JVM 内 ALL→BRAIN 切换导致服务器中止（未解决）
+### 1.3 外部干扰：另一 agent 清理服务器时误杀（已确认，非模组问题）
 
-- 以 `BOTH` 运行时，ALL 6 个试次结束后进入 `BRAIN_OFF_PRE`：`spawn_brain` 后约 6 s 服务器失去 RCON 响应（`ConnectionResetError 10054`），日志停在 `Can't keep up! Is the server overloaded? Running 2030ms or 40 ticks behind`，无异常栈、无 crash-report、无 hs_err。此前降频环境下该脚本的完整 ABBA 也出现过 RCON 连接重置失败（当时伴随服务器进程异常退出、日志无 stop 记录），本次则复现在 ALL→BRAIN 切换的 `BRAIN_OFF_PRE` 阶段。
-- 单独以 `BRAIN` 启动则 6 个试次全部正常。因此本轮 BRAIN 用单独 JVM 运行取得；该跨场景切换问题待单独排查（可能涉及关闭异步线程池后切换实体类型 + 高负载，或外部因素）。
+- 以 `BOTH` 运行时，ALL 6 个试次结束后进入 `BRAIN_OFF_PRE`：`spawn_brain` 后约 6 s 服务器失去 RCON 响应（`ConnectionResetError 10054`），日志停在 `Can't keep up! Is the server overloaded? Running 2030ms or 40 ticks behind`，无异常栈、无 crash-report、无 hs_err。
+- 已确认原因：另一 agent 结束自己的服务器端时按 `java.exe` 进程清理，误杀了正在运行的测试服务器（当时共误伤 2 个服务器）；此前降频环境下该脚本的多次 RCON 连接重置也是同一原因。外部强制终止进程不会留下 JVM 崩溃日志，与模组代码无关。
+- 单独以 `BRAIN` 启动的 6 个试次全部正常，因此本轮 BRAIN 取自该次运行。
 
 ## 2) 附：超频前的低频环境记录（2026-12-21 08:00–08:14，仅作参考）
 
