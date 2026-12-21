@@ -1,6 +1,7 @@
 package com.lisheng.fasterentity.mixin;
 
 import com.lisheng.fasterentity.ai.FullBlockShapeCache;
+import com.lisheng.fasterentity.ai.PlainBlockShapeCache;
 import com.lisheng.fasterentity.bridge.LevelChunkSectionFluidDuck;
 import com.lisheng.fasterentity.config.FeatureFlags;
 import net.minecraft.core.BlockPos;
@@ -238,9 +239,18 @@ public abstract class BlockCollisionsMixin {
             }
             // 大多数非空气格子在上面被类型/形状快速拒绝，pos.set 推迟到这里只给真正调用形状/结果提供器的方块
             this.pos.set(x, y, z);
-            VoxelShape shape = state.getCollisionShape(this.collisionGetter, this.pos, this.context);
-            if (shape.isEmpty()) {
+            byte plainKind = PlainBlockShapeCache.kind(state);
+            if (plainKind == PlainBlockShapeCache.EMPTY) {
                 continue;
+            }
+            VoxelShape shape;
+            if (plainKind == PlainBlockShapeCache.FULL) {
+                shape = Shapes.block();
+            } else {
+                shape = state.getCollisionShape(this.collisionGetter, this.pos, this.context);
+                if (shape.isEmpty()) {
+                    continue;
+                }
             }
             if (shape == Shapes.block()) {
                 if (!this.box.intersects((double) x, (double) y, (double) z,
